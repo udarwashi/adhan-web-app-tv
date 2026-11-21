@@ -1,0 +1,10 @@
+Thikr recordings (real human reciters) - downloaded by tools/make_audio.py,
+loudness-levelled, otherwise unchanged.
+
+Most clips: github.com/shamsbd71/zikr (MIT licence). Per-phrase clips of
+  the Hisn al-Muslim recitation published by dua.gtaf.org.
+  subhan hamd tahlil takbir hawqala istighfar salawat bihamdihi azim
+  hasbuna tawhid yunus tawba radeetu adad hasbi rabbana afw rabbighfir ainni
+
+salli, baqiyat, salatFadl: github.com/rn0x/altaqwaa-android (GPL-3.0),
+  src/resources/audio/أذكار/

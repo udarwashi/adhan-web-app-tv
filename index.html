@@ -1,0 +1,1410 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prayer Clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+  /* ============================================================
+     Prayer Clock — Apple-inspired, dark. Three views (clock +
+     prayer times, alarm, stopwatch), adhan at prayer time,
+     settings sheet, English / Arabic.
+     ============================================================ */
+
+  /* Arabic face: The Year of Handicrafts. unicode-range limits it to
+     Arabic script, so digits and Latin always come from the UI font
+     (same Western numerals in both languages). */
+  @font-face { font-family: "TYOH"; font-weight: 400; font-display: swap;
+    src: url("fonts/TheYearofHandicrafts-Regular.otf") format("opentype");
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+  @font-face { font-family: "TYOH"; font-weight: 500; font-display: swap;
+    src: url("fonts/TheYearofHandicrafts-Medium.otf") format("opentype");
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+  @font-face { font-family: "TYOH"; font-weight: 600; font-display: swap;
+    src: url("fonts/TheYearofHandicrafts-SemiBold.otf") format("opentype");
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+  @font-face { font-family: "TYOH"; font-weight: 700; font-display: swap;
+    src: url("fonts/TheYearofHandicrafts-Bold.otf") format("opentype");
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+  @font-face { font-family: "TYOH"; font-weight: 800 900; font-display: swap;
+    src: url("fonts/TheYearofHandicrafts-Black.otf") format("opentype");
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+
+  :root {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --ink: #d9d9de;
+    --ink-2: #8e8e93;
+    --ink-3: #5c5c61;
+    --hair: #2a2a2e;
+    --accent: #2dd4bf;
+    --accent-soft: #11312c;
+    --danger: #ff6961;
+    --focus: #0a84ff;
+    --shadow: 0 10px 44px rgba(0,0,0,.6), 0 2px 10px rgba(0,0,0,.5);
+
+    --clock-font: "TYOH", -apple-system, "SF Pro Display", BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    --ui-font: "TYOH", -apple-system, "SF Pro Text", BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--ui-font);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; }
+  /* Arabic letters must stay joined: no tracking on anything but pure-digit displays */
+  html[lang="ar"] *:not(.num) { letter-spacing: 0 !important; }
+  /* digit strings always read left-to-right */
+  .num { direction: ltr; unicode-bidi: isolate; }
+
+  /* ---------------- view tabs ---------------- */
+  .tabs {
+    position: fixed; top: 3.2vh; left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; gap: .6vh; padding: .6vh; border-radius: 4vh;
+    background: var(--surface); box-shadow: var(--shadow);
+  }
+  .tab {
+    font-size: 2.2vh; font-weight: 600; color: var(--ink-2); background: transparent;
+    border: none; padding: 1.2vh 2.6vh; border-radius: 3.4vh; cursor: pointer; white-space: nowrap;
+  }
+  .tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---------------- clock view ---------------- */
+  .screen {
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 43% 57%;
+    gap: 3vw;
+    padding: 6vh 5vw;
+  }
+
+  /* ---- schedule ---- */
+  .left { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .where {
+    font-size: 2.3vh; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--ink-2); margin: 0 .4vw 2.2vh;
+  }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5vh; }
+  .row {
+    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    padding: 1.35vh 1.4vw; border-radius: 1.5vh;
+    column-gap: 1.6vw;
+  }
+  /* every row uses the same type size, whichever prayer is next */
+  .row .name { font-size: 3.5vh; font-weight: 600; letter-spacing: -.01em; }
+  .row .times { text-align: end; }
+  .row .t { font-size: 3.5vh; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .ap { font-size: .5em; color: var(--ink-3); font-weight: 500; margin-inline-start: .3em; }
+  .row .iq { font-size: 1.9vh; color: var(--ink-3); font-weight: 500; margin-top: .3vh; font-variant-numeric: tabular-nums; }
+  .row.minor .name, .row.minor .t { color: var(--ink-2); }
+  .row.next { background: var(--accent-soft); }
+  .row.next .name, .row.next .t { color: var(--accent); }
+  .row.next .ap { color: var(--accent); opacity: .7; }
+  .row.next .iq { color: var(--accent); opacity: .8; }
+
+  /* ---- clock ---- */
+  .right { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; text-align: end; min-width: 0; }
+  .clock {
+    font-family: var(--clock-font);
+    font-size: 20vw; line-height: .9; font-weight: 800; letter-spacing: -.04em;
+    font-variant-numeric: tabular-nums; margin: 0; white-space: nowrap;
+  }
+  .meridiem { font-size: 4.6vh; font-weight: 700; letter-spacing: .04em; color: var(--accent); margin: 1.4vh .3vw 0; }
+  .date { font-size: 3.6vh; font-weight: 500; margin: 4.2vh .3vw 0; }
+  .hijri { font-size: 2.8vh; color: var(--ink-2); margin: .8vh .3vw 0; }
+  .countdown { font-size: 2.9vh; color: var(--ink-2); font-weight: 500; margin: 3.4vh .3vw 0; min-height: 3.6vh; }
+  .countdown b { color: var(--accent); font-weight: 700; }
+  .alarmline { font-size: 2.3vh; color: var(--ink-3); font-weight: 500; margin: 1vh .3vw 0; min-height: 2.8vh; }
+
+  /* ---------------- alarm + stopwatch pages ---------------- */
+  .page { height: 100vh; padding: 14vh 6vw 6vh; display: flex; flex-direction: column; }
+  .alarm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; flex: 1; min-height: 0; }
+  .card { background: var(--surface); border-radius: 2.6vh; padding: 3.2vh 2.6vw; min-height: 0; display: flex; flex-direction: column; }
+  .card > h3 { font-size: 2.3vh; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 1.6vh; }
+  .ed-time { font-size: 12vh; line-height: 1; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: center; margin: 1vh 0 2.4vh; }
+  .ed-time .ap { color: var(--accent); font-weight: 700; }
+  .card .btn.primary { margin-top: auto; align-self: stretch; }
+  .alist { overflow-y: auto; flex: 1; min-height: 0; padding: .6vh; margin: -.6vh; }
+  .aitem { display: grid; grid-template-columns: 1fr auto auto; gap: 1vw; align-items: center; padding: 1.5vh 0; border-bottom: 1px solid var(--hair); }
+  .aitem:last-child { border-bottom: none; }
+  .aitem .atime { font-size: 5vh; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .aitem .arep { font-size: 1.9vh; color: var(--ink-2); margin-top: .2vh; }
+  .aitem.off .atime { color: var(--ink-3); }
+  .empty { font-size: 2.4vh; color: var(--ink-3); padding: 2vh 0; }
+  .btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .btn.del { color: var(--danger); }
+
+  .sw { align-items: center; justify-content: center; text-align: center; }
+  .sw-time { font-family: var(--clock-font); font-size: 15vw; line-height: 1; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sw-btns { display: flex; gap: 2vh; margin-top: 5vh; }
+  .sw-btns .btn { min-width: 12vw; font-size: 2.6vh; padding: 1.8vh 2.4vw; }
+  .laps { margin-top: 4vh; width: min(60vw, 900px); max-height: 24vh; overflow-y: auto; }
+  .lap { display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 2.6vh; padding: 1vh .6vw; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+  .lap span:first-child { text-align: start; color: var(--ink-2); }
+  .lap span:last-child { text-align: end; color: var(--ink-2); }
+
+  /* ---------------- gear button ---------------- */
+  .gear {
+    position: fixed; top: 3.2vh; right: 2.6vw; z-index: 20;
+    width: 7vh; height: 7vh; border-radius: 50%; border: none;
+    background: var(--surface); color: var(--ink-2); box-shadow: var(--shadow);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform .15s ease;
+  }
+  html[dir="rtl"] .gear { right: auto; left: 2.6vw; }
+  .gear svg { width: 3.4vh; height: 3.4vh; }
+  .gear:hover { transform: rotate(30deg); }
+
+  /* ---------------- adhan / alarm banner ---------------- */
+  .banner {
+    position: fixed; left: 50%; bottom: 5vh; transform: translateX(-50%); z-index: 30;
+    display: flex; align-items: center; gap: 1.8vw;
+    background: var(--surface); border-radius: 2.4vh; box-shadow: var(--shadow);
+    padding: 2vh 2.6vw; min-width: 36vw;
+  }
+  .banner .dot { font-size: 4.6vh; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); opacity:.75 } 50% { transform: scale(1.12); opacity:1 } }
+  .banner .btitle { font-size: 3vh; font-weight: 700; color: var(--accent); }
+  .banner .bsub { font-size: 2vh; color: var(--ink-2); margin-top: .4vh; }
+  .banner .bstop {
+    margin-inline-start: auto; font-size: 2.2vh; font-weight: 600;
+    padding: 1.1vh 2.2vh; border-radius: 1.2vh; border: none; cursor: pointer;
+    background: var(--accent); color: #fff;
+  }
+
+  /* ---------------- settings sheet ---------------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.35);
+    display: flex; align-items: center; justify-content: center; padding: 4vh;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  .sheet {
+    background: var(--surface); border-radius: 2.6vh; box-shadow: var(--shadow);
+    width: min(78vw, 1150px); max-height: 92vh; overflow-y: auto;
+    padding: 0 4vw;
+  }
+  .sheet h2 { font-size: 4vh; font-weight: 700; letter-spacing: -.02em; margin: 0 0 .4vh; }
+  .sheet .lead { font-size: 2.1vh; color: var(--ink-2); margin: 0 0 3.4vh; }
+  .sec { margin-bottom: 3.6vh; }
+  .sec > h3 { font-size: 2.3vh; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 1.6vh; }
+  .sec .hint { font-size: 1.9vh; color: var(--ink-3); margin: -.8vh 0 1.8vh; }
+
+  /* choice grid (language, adhan voice) */
+  .voices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4vh; }
+  .voice {
+    display: flex; align-items: center; gap: 1.2vw; text-align: start;
+    padding: 1.8vh 1.6vw; border-radius: 1.6vh; border: 2px solid var(--hair);
+    background: var(--surface); cursor: pointer; font-size: inherit; color: var(--ink);
+  }
+  .voice .vcheck {
+    width: 3vh; height: 3vh; border-radius: 50%; border: 2px solid var(--ink-3);
+    flex: none; display: flex; align-items: center; justify-content: center;
+  }
+  .voice .vcheck svg { width: 1.8vh; height: 1.8vh; opacity: 0; }
+  .voice .vname { font-size: 2.5vh; font-weight: 600; }
+  .voice .vsub { font-size: 1.8vh; color: var(--ink-2); margin-top: .2vh; }
+  .voice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .voice[aria-pressed="true"] .vcheck { border-color: var(--accent); background: var(--accent); }
+  .voice[aria-pressed="true"] .vcheck svg { opacity: 1; }
+
+  .preview-row { display: flex; gap: 1.4vh; margin-top: 2vh; }
+  .btn {
+    font-size: 2.2vh; font-weight: 600; padding: 1.4vh 2.4vw;
+    border-radius: 1.4vh; border: 2px solid var(--hair); background: var(--surface);
+    color: var(--ink); cursor: pointer; white-space: nowrap;
+  }
+  .btn.ghost { color: var(--ink-2); }
+
+  /* stepper rows */
+  .tune { display: flex; flex-direction: column; gap: 1vh; }
+  .tune .trow {
+    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    padding: 1.2vh 0; border-bottom: 1px solid var(--hair);
+  }
+  .tune .trow:last-child { border-bottom: none; }
+  .tune .tlabel { font-size: 2.5vh; font-weight: 600; }
+  .stepper { display: flex; align-items: center; gap: 1.2vw; direction: ltr; }
+  .stepper .val { font-size: 2.6vh; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 7vw; text-align: center; }
+  html[dir="rtl"] .stepper .val { direction: rtl; }
+  .stepper .val .unit { font-size: .6em; color: var(--ink-3); font-weight: 500; margin-inline-start: .3em; }
+  .step {
+    min-width: 5.4vh; height: 5.4vh; border-radius: 2.7vh; border: 2px solid var(--hair);
+    background: var(--surface); color: var(--ink); font-size: 3vh; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1;
+  }
+  .step.wide { font-size: 2.1vh; padding: 0 1.2vh; }
+
+  .sheet-foot {
+    display: flex; justify-content: flex-end; gap: 1.4vh;
+    position: sticky; bottom: 0; background: var(--surface); z-index: 2;
+    padding: 1.8vh 0 3vh; margin-top: 1vh; border-top: 1px solid var(--hair);
+  }
+  /* sticky header: title + Done always reachable at the top */
+  .sheet-head {
+    position: sticky; top: 0; z-index: 2; background: var(--surface);
+    display: flex; align-items: center; justify-content: space-between; gap: 2vw;
+    padding: 3vh 0 1.8vh; margin-bottom: 1.4vh; border-bottom: 1px solid var(--hair);
+  }
+  .sheet-head h2 { margin: 0; }
+  .xclose {
+    flex: none; width: 6.4vh; height: 6.4vh; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--hair); background: var(--surface); color: var(--ink-2);
+    display: flex; align-items: center; justify-content: center; padding: 0;
+    transition: background .15s ease, color .15s ease;
+  }
+  .xclose svg { width: 3vh; height: 3vh; }
+  .xclose:hover { background: var(--hair); color: var(--ink); }
+  .xclose:focus { outline: 4px solid var(--focus); outline-offset: 3px; }
+
+  /* actual resulting time next to a stepper */
+  .tune .trow.t3 { grid-template-columns: 1fr auto auto; column-gap: 1.6vw; }
+  .actual {
+    min-width: 10vw; text-align: center; font-size: 2.6vh; font-weight: 700;
+    font-variant-numeric: tabular-nums; color: var(--accent); background: var(--accent-soft);
+    border-radius: 1.2vh; padding: .9vh 1.2vw; white-space: nowrap;
+  }
+  .actual .ap { color: var(--accent); opacity: .75; }
+  .actual.off { color: var(--ink-3); background: transparent; }
+  .actual.bump { animation: bump .35s ease; }
+  @keyframes bump { 0% { transform: scale(1) } 40% { transform: scale(1.12) } 100% { transform: scale(1) } }
+
+  /* adhan voice cards: show which one is playing */
+  .voice .vplay { margin-inline-start: auto; font-size: 1.8vh; font-weight: 700; color: var(--accent); display: none; }
+  .voice.playing .vplay { display: inline-flex; animation: pulse 1.6s ease-in-out infinite; }
+  .btn.stop { border-color: var(--danger); color: var(--danger); }
+
+  /* reminder toggles */
+  .rbtns { display: flex; gap: 1.2vh; align-items: center; }
+  .rowbtns { display: flex; flex-wrap: wrap; gap: 1.2vh; margin-bottom: 1.8vh; }
+
+  /* thikr picker */
+  .thikrs .voice .vcheck { border-radius: .7vh; }
+  .thikrs .voice .vname { font-size: 2.7vh; line-height: 1.5; }
+  .thikrs .voice.dim { opacity: .45; }
+
+  /* ---------------- toasts (bottom) ---------------- */
+  .toasts {
+    position: fixed; left: 50%; bottom: 5vh; transform: translateX(-50%); z-index: 50;
+    display: flex; flex-direction: column; align-items: center; gap: 1.2vh;
+    width: min(70vw, 1100px); pointer-events: none; transition: bottom .3s ease;
+  }
+  .banner:not([hidden]) ~ .toasts { bottom: 19vh; }
+  .toast {
+    display: flex; align-items: center; gap: 1.6vw; max-width: 100%;
+    background: var(--surface); border: 1px solid var(--hair); border-radius: 2.4vh;
+    box-shadow: var(--shadow); padding: 2vh 2.6vw;
+    opacity: 0; transform: translateY(2vh); transition: opacity .35s ease, transform .35s ease;
+  }
+  .toast.in { opacity: 1; transform: none; }
+  .toast .ticon { font-size: 4.2vh; flex: none; }
+  .toast .ttitle { font-size: 3vh; font-weight: 700; color: var(--accent); }
+  .toast .tsub { font-size: 2vh; color: var(--ink-2); margin-top: .4vh; }
+  .toast.thikr .ttitle { font-size: 4.4vh; line-height: 1.5; color: var(--ink); direction: rtl; }
+  .toast.thikr .tlabel2 { font-size: 1.8vh; color: var(--accent); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); padding: 1.5vh 3.2vw; font-size: 2.4vh; }
+
+  /* focus states for TV remote navigation */
+  :focus { outline: none; }
+  :focus-visible,
+  .voice:focus, .btn:focus, .step:focus, .gear:focus, .bstop:focus, .tab:focus, .toast:focus {
+    outline: 4px solid var(--focus); outline-offset: 3px;
+  }
+
+  @media (max-width: 760px) {
+    .screen { grid-template-columns: 1fr; gap: 2vh; padding: 12vh 6vw 4vh; }
+    .right { align-items: flex-start; text-align: start; }
+    .clock { font-size: 34vw; }
+    .voices { grid-template-columns: 1fr; }
+    .alarm-grid { grid-template-columns: 1fr; overflow-y: auto; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="tabs" id="tabs">
+  <button class="tab" data-view="clock" data-i18n="tabClock" aria-selected="true">Clock</button>
+  <button class="tab" data-view="alarm" data-i18n="tabAlarm" aria-selected="false">Alarm</button>
+  <button class="tab" data-view="stopwatch" data-i18n="tabStopwatch" aria-selected="false">Stopwatch</button>
+</nav>
+
+<!-- ============ clock view ============ -->
+<main class="screen view" id="view-clock">
+  <section class="left">
+    <p class="where" id="where"></p>
+    <ul class="list" id="list"></ul>
+  </section>
+  <section class="right">
+    <h1 class="clock num" id="clock">--:--</h1>
+    <div class="meridiem" id="meridiem"></div>
+    <div class="date" id="date"></div>
+    <div class="hijri" id="hijri"></div>
+    <div class="countdown" id="countdown"></div>
+    <div class="alarmline" id="alarmLine"></div>
+  </section>
+</main>
+
+<!-- ============ alarm view ============ -->
+<main class="page view" id="view-alarm" hidden>
+  <div class="alarm-grid">
+    <section class="card">
+      <h3 data-i18n="newAlarm">New alarm</h3>
+      <div class="ed-time" id="edTime"></div>
+      <div class="tune">
+        <div class="trow">
+          <div class="tlabel" data-i18n="hour">Hour</div>
+          <div class="stepper">
+            <button class="step" data-ed="h" data-d="-1" aria-label="hour minus">−</button>
+            <div class="val"><span class="num" id="edH">6</span></div>
+            <button class="step" data-ed="h" data-d="1" aria-label="hour plus">+</button>
+          </div>
+        </div>
+        <div class="trow">
+          <div class="tlabel" data-i18n="minute">Minute</div>
+          <div class="stepper">
+            <button class="step wide" data-ed="m" data-d="-5">−5</button>
+            <button class="step" data-ed="m" data-d="-1" aria-label="minute minus">−</button>
+            <div class="val"><span class="num" id="edM">00</span></div>
+            <button class="step" data-ed="m" data-d="1" aria-label="minute plus">+</button>
+            <button class="step wide" data-ed="m" data-d="5">+5</button>
+          </div>
+        </div>
+        <div class="trow">
+          <div class="tlabel" data-i18n="period">AM / PM</div>
+          <button class="btn" id="edAp"></button>
+        </div>
+        <div class="trow">
+          <div class="tlabel" data-i18n="repeat">Repeat</div>
+          <button class="btn" id="edRep"></button>
+        </div>
+      </div>
+      <button class="btn primary" id="edAdd" data-i18n="addAlarm">Add alarm</button>
+    </section>
+    <section class="card">
+      <h3 data-i18n="alarms">Alarms</h3>
+      <div class="alist" id="alist"></div>
+    </section>
+  </div>
+</main>
+
+<!-- ============ stopwatch view ============ -->
+<main class="page view sw" id="view-stopwatch" hidden>
+  <div class="sw-time num" id="swTime">00:00.00</div>
+  <div class="sw-btns">
+    <button class="btn primary" id="swStart"></button>
+    <button class="btn" id="swLap" data-i18n="lap">Lap</button>
+    <button class="btn ghost" id="swReset" data-i18n="reset">Reset</button>
+  </div>
+  <div class="laps" id="laps"></div>
+</main>
+
+<button class="gear" id="gear" aria-label="Settings">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3.2"></circle>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+  </svg>
+</button>
+
+<audio id="audio" preload="auto"></audio>
+<audio id="fx" preload="auto"></audio>
+<audio id="alarmAudio" preload="auto" loop src="audio/alarm.wav"></audio>
+<div class="banner" id="banner" hidden>
+  <div class="dot" id="bIcon">&#128331;</div>
+  <div>
+    <div class="btitle" id="bTitle"></div>
+    <div class="bsub" id="bSub"></div>
+  </div>
+  <button class="bstop" id="bStop" data-i18n="stop">Stop</button>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- settings sheet -->
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" role="dialog" aria-label="Settings">
+    <div class="sheet-head">
+      <h2 data-i18n="settings">Settings</h2>
+      <button class="xclose" id="closeX" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p class="lead" data-i18n="lead"></p>
+
+    <div class="sec">
+      <h3 data-i18n="language">Language</h3>
+      <div class="voices" id="langs">
+        <button class="voice" data-lang="en" aria-pressed="false">
+          <span class="vcheck"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="vname">English</span>
+        </button>
+        <button class="voice" data-lang="ar" aria-pressed="false">
+          <span class="vcheck"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="vname">العربية</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3 data-i18n="adhanVoice">Adhan voice</h3>
+      <p class="hint" data-i18n="voiceHint"></p>
+      <div class="voices" id="voices"></div>
+      <div class="preview-row">
+        <button class="btn stop" id="previewStop" data-i18n="stopPlay">■  Stop</button>
+        <button class="btn ghost" id="adhanToggle"></button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3 data-i18n="adjust">Adjust prayer times</h3>
+      <p class="hint" data-i18n="adjustHint"></p>
+      <div class="tune" id="tune"></div>
+    </div>
+
+    <div class="sec">
+      <h3 data-i18n="iqama">Iqama</h3>
+      <p class="hint" data-i18n="iqamaHint"></p>
+      <div class="tune" id="iqama"></div>
+    </div>
+
+    <div class="sec">
+      <h3 data-i18n="reminders">Reminders</h3>
+      <p class="hint" data-i18n="remindHint"></p>
+      <div class="tune">
+        <div class="trow">
+          <div class="tlabel" data-i18n="preRemind"></div>
+          <div class="rbtns">
+            <button class="btn ghost" data-test="tone" data-i18n="test"></button>
+            <button class="btn" id="preToggle"></button>
+          </div>
+        </div>
+        <div class="trow">
+          <div class="tlabel" data-i18n="iqamaRemind"></div>
+          <div class="rbtns">
+            <button class="btn ghost" data-test="iqama" data-i18n="test"></button>
+            <button class="btn" id="iqToggle"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3 data-i18n="thikr">Thikr every 30 minutes</h3>
+      <p class="hint" data-i18n="thikrHint"></p>
+      <div class="rowbtns">
+        <button class="btn" id="thikrToggle"></button>
+        <button class="btn ghost" data-test="thikr" data-i18n="test"></button>
+        <button class="btn ghost" id="thikrAll" data-i18n="selAll"></button>
+        <button class="btn ghost" id="thikrNone" data-i18n="selNone"></button>
+      </div>
+      <div class="voices thikrs" id="thikrs"></div>
+    </div>
+
+    <div class="sheet-foot">
+      <button class="btn primary" id="doneBtn" data-i18n="done">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===================== config & defaults ===================== */
+  var PRAYERS = [
+    { key: 'Fajr',    en: 'Fajr',    ar: 'الفجر',  main: true,  adhan: true  },
+    { key: 'Sunrise', en: 'Sunrise', ar: 'الشروق', main: false, adhan: false },
+    { key: 'Dhuhr',   en: 'Dhuhr',   ar: 'الظهر',  main: true,  adhan: true  },
+    { key: 'Asr',     en: 'Asr',     ar: 'العصر',  main: true,  adhan: true  },
+    { key: 'Maghrib', en: 'Maghrib', ar: 'المغرب', main: true,  adhan: true  },
+    { key: 'Isha',    en: 'Isha',    ar: 'العشاء', main: true,  adhan: true  }
+  ];
+  var VOICES = [
+    { id: 'qunoobi', file: 'audio/adhan-qunoobi.mp3',
+      en: { name: 'Oman',   sub: 'Sheikh Talib Al-Qunoobi' }, ar: { name: 'عُمان',   sub: 'الشيخ طالب القنوبي' } },
+    { id: 'makkah',  file: 'audio/adhan-makkah.mp3',
+      en: { name: 'Makkah', sub: 'Masjid al-Haram' },         ar: { name: 'مكة',     sub: 'المسجد الحرام' } },
+    { id: 'madina',  file: 'audio/adhan-madina.mp3',
+      en: { name: 'Madina', sub: 'Masjid an-Nabawi' },        ar: { name: 'المدينة', sub: 'المسجد النبوي' } },
+    { id: 'jordan',  file: 'audio/adhan-jordan.mp3',
+      en: { name: 'Jordan', sub: 'Levant style' },            ar: { name: 'الأردن',  sub: 'أسلوب بلاد الشام' } }
+  ];
+  // the iqama reminder plays the opening "Allahu akbar, Allahu akbar" of the chosen voice
+  function takbirFile(id) { return 'audio/takbir-' + id + '.mp3'; }
+  var TONE_FILE = 'audio/tone-20.mp3';
+  var PRE_ADHAN_MIN = 20, PRE_IQAMA_MIN = 5;
+
+  // thikr shown every 30 minutes; real recordings in audio/thikr/<id>.mp3
+  // (downloaded and levelled by tools/make_audio.py; sources listed there)
+  var THIKR = [
+    { id: 'salli',      ar: 'صلِّ على محمد ﷺ',                       en: 'Send blessings upon the Prophet Muhammad' },
+    { id: 'subhan',     ar: 'سبحان الله',                             en: 'Glory be to Allah' },
+    { id: 'hamd',       ar: 'الحمد لله',                              en: 'All praise is due to Allah' },
+    { id: 'tahlil',     ar: 'لا إله إلا الله',                         en: 'There is no god but Allah' },
+    { id: 'takbir',     ar: 'الله أكبر',                              en: 'Allah is the Greatest' },
+    { id: 'hawqala',    ar: 'لا حول ولا قوة إلا بالله',                en: 'There is no might nor power except with Allah' },
+    { id: 'istighfar',  ar: 'أستغفر الله',                            en: 'I seek forgiveness from Allah' },
+    { id: 'salawat',    ar: 'اللهم صلِّ وسلِّم على نبينا محمد',          en: 'O Allah, send blessings and peace upon our Prophet Muhammad' },
+    { id: 'bihamdihi',  ar: 'سبحان الله وبحمده',                      en: 'Glory and praise be to Allah' },
+    { id: 'azim',       ar: 'سبحان الله العظيم وبحمده',               en: 'Glory be to Allah the Almighty, and praise be to Him' },
+    { id: 'baqiyat',    ar: 'الباقيات الصالحات: سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر، ولا حول ولا قوة إلا بالله', en: 'The lasting good deeds: glory be to Allah, praise be to Allah, there is no god but Allah, Allah is the Greatest, and there is no might nor power except with Allah' },
+    { id: 'hasbuna',    ar: 'حسبنا الله ونعم الوكيل',                 en: 'Allah is sufficient for us, and He is the best guardian' },
+    { id: 'tawhid',     ar: 'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد، وهو على كل شيء قدير', en: 'There is no god but Allah alone, without partner; His is the dominion and the praise, and He has power over all things' },
+    { id: 'yunus',      ar: 'لا إله إلا أنت سبحانك إني كنت من الظالمين', en: 'There is no god but You, glory be to You; I have been of the wrongdoers' },
+    { id: 'tawba',      ar: 'أستغفر الله وأتوب إليه',                 en: 'I seek forgiveness from Allah and repent to Him' },
+    { id: 'radeetu',    ar: 'رضيت بالله ربًا، وبالإسلام دينًا، وبمحمد ﷺ نبيًا', en: 'I am pleased with Allah as Lord, Islam as religion, and Muhammad as Prophet' },
+    { id: 'adad',       ar: 'سبحان الله وبحمده، عدد خلقه، ورضا نفسه، وزنة عرشه، ومداد كلماته', en: 'Glory and praise be to Allah, as many as His creation, as He pleases, as heavy as His Throne, as vast as His words' },
+    { id: 'hasbi',      ar: 'حسبي الله لا إله إلا هو، عليه توكلت وهو رب العرش العظيم', en: 'Allah is sufficient for me; there is no god but He. In Him I trust, and He is Lord of the Mighty Throne' },
+    { id: 'salatFadl',  ar: 'قال ﷺ: من صلّى عليّ صلاة صلّى الله عليه بها عشرًا — صلِّ على محمد', en: 'The Prophet (peace be upon him) said: whoever sends one blessing upon me, Allah sends ten upon him — send blessings upon Muhammad' },
+    { id: 'rabbana',    ar: 'ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار', en: 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the Fire' },
+    { id: 'afw',        ar: 'اللهم إنك عفوٌّ تحب العفو فاعفُ عني',      en: 'O Allah, You are Pardoning and love to pardon, so pardon me' },
+    { id: 'rabbighfir', ar: 'ربِّ اغفر لي، ربِّ اغفر لي',              en: 'My Lord, forgive me; my Lord, forgive me' },
+    { id: 'ainni',      ar: 'اللهم أعنّي على ذكرك وشكرك وحسن عبادتك',  en: 'O Allah, help me to remember You, thank You, and worship You well' }
+  ];
+  var DEFAULTS = {
+    method: 1,
+    lang: 'en',
+    adhanEnabled: true,
+    voice: 'qunoobi',
+    adjust: { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 },
+    iqama:  { Fajr: 20, Sunrise: 0, Dhuhr: 15, Asr: 15, Maghrib: 7, Isha: 15 },
+    preRemind: true,      // chime + toast 20 min before each adhan
+    iqamaRemind: true,    // takbir + toast 5 min before each iqama
+    thikrOn: true,        // thikr toast + voice at :00 and :30
+    thikrSel: THIKR.map(function (x) { return x.id; })
+  };
+  var FALLBACK = { lat: 23.5880, lon: 58.3829, city: 'Muscat' };
+
+  /* ===================== language ===================== */
+  var I18N = {
+    en: {
+      title: 'Prayer Clock', tabClock: 'Clock', tabAlarm: 'Alarm', tabStopwatch: 'Stopwatch',
+      settings: 'Settings',
+      lead: 'Prayer times are fetched daily for your location, then adjusted by your offsets below.',
+      language: 'Language', adhanVoice: 'Adhan voice', preview: '▶  Preview', stop: 'Stop',
+      adhanOn: 'Adhan: On', adhanOff: 'Adhan: Off',
+      adjust: 'Adjust prayer times', adjustHint: 'Add or subtract minutes. The time next to the buttons is the adhan time you will get.',
+      iqama: 'Iqama', iqamaHint: "Minutes after the adhan; the time next to the buttons is the iqama time. Set to 0 to hide a prayer's iqama.",
+      done: 'Done', min: 'min', am: 'AM', pm: 'PM', inWord: 'in', hU: 'h', mU: 'm',
+      adhan: 'Adhan', anyKey: 'press any key to stop', pressOk: 'Press OK to play the adhan',
+      alarm: 'Alarm', newAlarm: 'New alarm', hour: 'Hour', minute: 'Minute', period: 'AM / PM',
+      repeat: 'Repeat', daily: 'Every day', once: 'Once', addAlarm: 'Add alarm', alarms: 'Alarms',
+      noAlarms: 'No alarms yet', on: 'On', off: 'Off', del: 'Delete',
+      start: 'Start', lap: 'Lap', reset: 'Reset', ah: 'AH', oman: 'Oman', sep: ', ',
+      voiceHint: 'Tap a voice to choose it — it starts playing right away. Stop ends it.',
+      stopPlay: '■  Stop', playing: '♪ Playing',
+      reminders: 'Reminders',
+      remindHint: 'The iqama reminder plays the opening “Allahu akbar, Allahu akbar” of the chosen adhan voice.',
+      preRemind: 'Chime 20 minutes before each adhan', iqamaRemind: 'Takbir 5 minutes before each iqama',
+      test: '▶  Test',
+      thikr: 'Thikr every 30 minutes',
+      thikrHint: 'A reminder on screen with voice at :00 and :30, day and night. If an adhan or reminder is due at the same time, it plays first and the thikr follows. Tap a thikr to include or remove it.',
+      selAll: 'Select all', selNone: 'Clear all', thikrWord: 'Thikr',
+      prepare: 'Get ready for prayer',
+      days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+      months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    },
+    ar: {
+      title: 'ساعة الصلاة', tabClock: 'الساعة', tabAlarm: 'المنبّه', tabStopwatch: 'ساعة الإيقاف',
+      settings: 'الإعدادات',
+      lead: 'تُجلب أوقات الصلاة يوميًا حسب موقعك، ثم تُعدَّل وفق القيم أدناه.',
+      language: 'اللغة', adhanVoice: 'صوت الأذان', preview: '▶  استماع', stop: 'إيقاف',
+      adhanOn: 'الأذان: مفعّل', adhanOff: 'الأذان: متوقف',
+      adjust: 'تعديل أوقات الصلاة', adjustHint: 'أضف أو اطرح دقائق. الوقت بجانب الأزرار هو وقت الأذان بعد التعديل.',
+      iqama: 'الإقامة', iqamaHint: 'عدد الدقائق بعد الأذان، والوقت بجانب الأزرار هو وقت الإقامة. اجعلها 0 لإخفاء إقامة الصلاة.',
+      done: 'تم', min: 'د', am: 'ص', pm: 'م', inWord: 'بعد', hU: 'س', mU: 'د',
+      adhan: 'الأذان', anyKey: 'اضغط أي زر للإيقاف', pressOk: 'اضغط «موافق» لتشغيل الأذان',
+      alarm: 'المنبّه', newAlarm: 'منبّه جديد', hour: 'الساعة', minute: 'الدقيقة', period: 'ص / م',
+      repeat: 'التكرار', daily: 'كل يوم', once: 'مرة واحدة', addAlarm: 'إضافة منبّه', alarms: 'المنبّهات',
+      noAlarms: 'لا توجد منبّهات', on: 'مفعّل', off: 'متوقف', del: 'حذف',
+      start: 'ابدأ', lap: 'لفّة', reset: 'إعادة', ah: 'هـ', oman: 'عُمان', sep: '، ',
+      voiceHint: 'اضغط على الصوت لاختياره، ويبدأ التشغيل فورًا. اضغط «إيقاف» لإنهائه.',
+      stopPlay: '■  إيقاف', playing: '♪ يعمل',
+      reminders: 'التذكيرات',
+      remindHint: 'تذكير الإقامة يشغّل «الله أكبر، الله أكبر» من بداية صوت الأذان المختار.',
+      preRemind: 'تنبيه قبل كل أذان بـ 20 دقيقة', iqamaRemind: 'تكبير قبل كل إقامة بـ 5 دقائق',
+      test: '▶  تجربة',
+      thikr: 'ذكر كل 30 دقيقة',
+      thikrHint: 'تذكير على الشاشة مع صوت عند كل نصف ساعة ليلًا ونهارًا. إذا تزامن مع أذان أو تذكير، يُشغَّل الأذان أو التذكير أولًا ثم الذكر. اضغط على الذكر لإضافته أو إزالته.',
+      selAll: 'تحديد الكل', selNone: 'إلغاء الكل', thikrWord: 'ذكر',
+      prepare: 'استعد للصلاة',
+      days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+      months: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+    }
+  };
+  var CITIES_AR = {
+    'muscat': 'مسقط', 'seeb': 'السيب', 'as sib': 'السيب', 'bawshar': 'بوشر', 'muttrah': 'مطرح', 'matrah': 'مطرح',
+    'al amarat': 'العامرات', 'salalah': 'صلالة', 'sohar': 'صحار', 'nizwa': 'نزوى', 'sur': 'صور',
+    'barka': 'بركاء', 'rustaq': 'الرستاق', 'ibri': 'عبري', 'ibra': 'إبراء', 'khasab': 'خصب',
+    'al buraimi': 'البريمي', 'buraimi': 'البريمي', 'saham': 'صحم', 'suwayq': 'السويق', 'as suwayq': 'السويق',
+    'bahla': 'بهلاء', 'samail': 'سمائل', 'duqm': 'الدقم', 'quriyat': 'قريات'
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+  var store = {
+    get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var qs = new URLSearchParams(location.search);
+
+  // settings (persisted)
+  var S = Object.assign({}, DEFAULTS, store.get('settings') || {});
+  S.adjust = Object.assign({}, DEFAULTS.adjust, S.adjust || {});
+  S.iqama  = Object.assign({}, DEFAULTS.iqama,  S.iqama  || {});
+  if (!Array.isArray(S.thikrSel)) S.thikrSel = DEFAULTS.thikrSel.slice();
+  // thikr added by an update start selected; ids no longer offered are dropped
+  (function () {
+    var all = DEFAULTS.thikrSel, seen = Array.isArray(S.thikrSeen) ? S.thikrSeen :
+      ['salawat', 'salli', 'subhan', 'hamd', 'tahlil', 'takbir', 'hawqala', 'istighfar', 'uthkur', 'baqiyat', 'bihamdihi', 'tawhid', 'hasbi', 'yunus'];
+    all.forEach(function (id) { if (seen.indexOf(id) === -1 && S.thikrSel.indexOf(id) === -1) S.thikrSel.push(id); });
+    S.thikrSel = S.thikrSel.filter(function (id) { return all.indexOf(id) !== -1; });
+    S.thikrSeen = all.slice();
+  })();
+  if (S.lang !== 'ar') S.lang = 'en';
+  function saveSettings() { store.set('settings', S); }
+  function t(k) { return I18N[S.lang][k]; }
+  function pname(key) { var p = PRAYERS.filter(function (x) { return x.key === key; })[0]; return p ? p[S.lang] : key; }
+
+  var state = { loc: null, tz: 'Asia/Muscat', days: {}, offline: false, fetching: {}, failedAt: {} };
+
+  /* ===================== time helpers ===================== */
+  function nowParts() {
+    var f = new Intl.DateTimeFormat('en-GB', {
+      timeZone: state.tz, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+    var o = {}; f.formatToParts(new Date()).forEach(function (p) { o[p.type] = p.value; });
+    return { y: +o.year, mo: +o.month, d: +o.day, h: +o.hour, mi: +o.minute, s: +o.second };
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dateKey(p, plus) {
+    var d = new Date(Date.UTC(p.y, p.mo - 1, p.d + (plus || 0)));
+    return pad(d.getUTCDate()) + '-' + pad(d.getUTCMonth() + 1) + '-' + d.getUTCFullYear();
+  }
+  function toMin(hhmm) { var m = /(\d{1,2}):(\d{2})/.exec(hhmm || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  // 12-hour time; digits are always Western, AM/PM follows the language
+  function fmt12(m) {
+    if (m === null || m === undefined) return { t: '--:--', ap: '' };
+    m = ((m % 1440) + 1440) % 1440;
+    var h = Math.floor(m / 60), mi = m % 60, ap = h >= 12 ? t('pm') : t('am');
+    h = h % 12; if (h === 0) h = 12;
+    return { t: h + ':' + pad(mi), ap: ap };
+  }
+  function timeHTML(m) { var f = fmt12(m); return '<span class="num">' + f.t + '</span><span class="ap">' + f.ap + '</span>'; }
+  function timeText(m) { var f = fmt12(m); return f.t + ' ' + f.ap; }
+  // adjusted adhan time (minutes) for a prayer on a given day-record
+  function adjMin(day, key) {
+    var base = toMin(day.times[key]);
+    if (base === null) return null;
+    return base + (S.adjust[key] || 0);
+  }
+
+  /* ===================== location ===================== */
+  function getLocation() {
+    var la = parseFloat(qs.get('lat')), lo = parseFloat(qs.get('lon'));
+    if (isFinite(la) && isFinite(lo)) return Promise.resolve({ lat: la, lon: lo, city: qs.get('city') || 'Oman' });
+    var cached = store.get('loc');
+    if (cached && Date.now() - cached.at < 7 * 864e5) return Promise.resolve(cached);
+    return fetch('https://ipwho.is/?fields=success,latitude,longitude,city,country_code')
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var loc = (j && j.success && j.country_code === 'OM')
+          ? { lat: j.latitude, lon: j.longitude, city: j.city || 'Oman' } : FALLBACK;
+        loc.at = Date.now(); store.set('loc', loc); return loc;
+      })
+      .catch(function () { return cached || FALLBACK; });
+  }
+  function paintWhere() {
+    var city = state.loc && state.loc.city;
+    if (S.lang === 'ar') city = city ? CITIES_AR[String(city).toLowerCase()] : null;
+    if (city && city !== 'Oman') $('where').textContent = city + t('sep') + t('oman');
+    else $('where').textContent = t('oman');
+  }
+
+  /* ===================== prayer times ===================== */
+  function loadDay(key) {
+    if (state.days[key]) return Promise.resolve(state.days[key]);
+    var ck = 'day:' + key + ':' + S.method + ':' + state.loc.lat.toFixed(2) + ',' + state.loc.lon.toFixed(2);
+    var cached = store.get(ck);
+    if (cached) { state.days[key] = cached; return Promise.resolve(cached); }
+    if (state.fetching[key]) return state.fetching[key];
+    if (state.failedAt[key] && Date.now() - state.failedAt[key] < 60000) return Promise.resolve(null);
+    var url = 'https://api.aladhan.com/v1/timings/' + key +
+      '?latitude=' + state.loc.lat + '&longitude=' + state.loc.lon + '&method=' + S.method + '&school=0';
+    state.fetching[key] = fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      var d = j.data, tm = d.timings, day = { times: {}, hijri: d.date && d.date.hijri, tz: d.meta && d.meta.timezone };
+      PRAYERS.forEach(function (p) { day.times[p.key] = (tm[p.key] || '').slice(0, 5); });
+      state.days[key] = day; store.set(ck, day); state.offline = false;
+      if (day.tz) state.tz = day.tz;
+      return day;
+    }).catch(function () { state.offline = true; state.failedAt[key] = Date.now(); return null; })
+      .then(function (day) { delete state.fetching[key]; return day; });
+    return state.fetching[key];
+  }
+  function latestDay() { var k = Object.keys(state.days); return k.length ? state.days[k[k.length - 1]] : null; }
+
+  /* ===================== clock view rendering ===================== */
+  function buildList() {
+    $('list').innerHTML = PRAYERS.map(function (p) {
+      return '<li class="row' + (p.main ? '' : ' minor') + '" data-k="' + p.key + '">' +
+        '<span class="name">' + p[S.lang] + '</span>' +
+        '<span class="times"><div class="t">--:--</div>' +
+        (p.main ? '<div class="iq" data-iq></div>' : '') + '</span></li>';
+    }).join('');
+  }
+
+  var lastMinute = -1;
+  function render() {
+    var n = nowParts();
+    var nowMin = n.h * 60 + n.mi;
+    var c = fmt12(nowMin);
+    $('clock').textContent = c.t;
+    $('meridiem').textContent = c.ap;
+    if (n.mi !== lastMinute) {
+      lastMinute = n.mi;
+      var dt = new Date(Date.UTC(n.y, n.mo - 1, n.d));
+      $('date').textContent = t('days')[dt.getUTCDay()] + t('sep') + n.d + ' ' + t('months')[n.mo - 1] + ' ' + n.y;
+      paintAlarmLine(nowMin);
+    }
+
+    checkAlarms(n);
+    scheduleThikr(n);
+
+    var today = state.days[dateKey(n)] || latestDay();
+    if (!today) { pump(); return; }
+    var h = today.hijri;
+    $('hijri').textContent = h ? ((+h.day) + ' ' + ((h.month && h.month[S.lang]) || (h.month && h.month.en) || '') + ' ' + h.year + ' ' + t('ah')) : '';
+
+    schedulePrayers(n, today);
+    pump();
+
+    var next = null, nextMin = null;
+    PRAYERS.forEach(function (p) {
+      if (!p.main) return;
+      var m = adjMin(today, p.key);
+      if (next === null && m !== null && m > nowMin) { next = p.key; nextMin = m; }
+    });
+    if (next === null) {
+      var tm = state.days[dateKey(n, 1)]; if (!tm && state.loc) loadDay(dateKey(n, 1));
+      var f = adjMin(tm || today, 'Fajr');
+      if (f !== null) { next = 'Fajr'; nextMin = f + 1440; }
+    }
+
+    each($('list').children, function (li) {
+      var k = li.getAttribute('data-k');
+      var m = adjMin(today, k);
+      li.querySelector('.t').innerHTML = timeHTML(m);
+      var iqEl = li.querySelector('[data-iq]');
+      if (iqEl) {
+        var off = S.iqama[k] || 0;
+        iqEl.textContent = (off > 0 && m !== null) ? (t('iqama') + ' ' + timeText(m + off)) : '';
+      }
+      li.classList.toggle('next', k === next);
+    });
+
+    state.next = next;
+    if (next !== null) {
+      var diff = nextMin - nowMin, hh = Math.floor(diff / 60), mm = diff % 60;
+      $('countdown').innerHTML = pname(next) + ' ' + t('inWord') + ' <b>' +
+        (hh ? hh + ' ' + t('hU') + ' ' : '') + mm + ' ' + t('mU') + '</b>';
+    } else { $('countdown').textContent = ''; }
+  }
+
+  /* ===================== sounds: adhan + alarm ===================== */
+  // three channels: `audio` = adhan (real + preview), `fx` = short clips
+  // (20-min chime, iqama takbir, thikr voice), `alarmAudio` = alarm.
+  // Everything automatic goes through one queue so nothing ever overlaps.
+  var audio = $('audio'), fx = $('fx'), alarmAudio = $('alarmAudio');
+  var adhanState = { active: false, unlocked: false, started: 0, played: store.get('adhanPlayed') || {} };
+  var fxState = { active: false, item: null, timer: null };
+  var alarmRing = { active: false, timer: null };
+  var previewing = false;   // adhan voice preview from settings
+  var lastEnd = 0;          // when the last sound finished (small gap between queued sounds)
+  function curVoice() { return VOICES.filter(function (x) { return x.id === S.voice; })[0] || VOICES[0]; }
+  function voiceName() { var v = curVoice()[S.lang]; return v.name + ' · ' + v.sub; }
+  function showBanner(icon, title, sub) {
+    $('bIcon').innerHTML = icon; $('bTitle').textContent = title; $('bSub').textContent = sub;
+    $('banner').hidden = false;
+  }
+
+  // "claim" an element before a real play so a pending unlock (prime) can't pause it
+  function claim(el) { el._tok = (el._tok || 0) + 1; el.muted = false; el.volume = 1; }
+
+  function markPlayed(dk, key) {
+    adhanState.played[dk] = adhanState.played[dk] || [];
+    if (adhanState.played[dk].indexOf(key) === -1) adhanState.played[dk].push(key);
+    var ks = Object.keys(adhanState.played).sort(function (a, b) { return dkSort(a) - dkSort(b); });
+    while (ks.length > 3) delete adhanState.played[ks.shift()];
+    store.set('adhanPlayed', adhanState.played);
+  }
+  function dkSort(k) { var p = k.split('-'); return +(p[2] + p[1] + p[0]); } // dd-mm-yyyy -> yyyymmdd
+  function playedAlready(dk, key) { return (adhanState.played[dk] || []).indexOf(key) !== -1; }
+  function fireOnce(dk, key) { if (playedAlready(dk, key)) return false; markPlayed(dk, key); return true; }
+
+  /* ---------- adhan ---------- */
+  function playAdhan(key, isPreview) {
+    stopAlarm();
+    interruptFx();
+    previewing = !!isPreview;
+    claim(audio);
+    audio.src = curVoice().file;
+    adhanState.active = true; adhanState.started = Date.now();
+    showBanner('&#128331;', key ? (t('adhan') + ' — ' + pname(key)) : t('adhan'),
+      voiceName() + (isPreview ? '' : ' · ' + t('anyKey')));
+    var p = audio.play();
+    if (p && p.catch) p.catch(function (e) {
+      if (e && e.name === 'AbortError') return;          // replaced by another play
+      $('bSub').textContent = t('pressOk');
+    });
+    refreshVoices();
+  }
+  function adhanEnded() {
+    adhanState.active = false; previewing = false; $('banner').hidden = true;
+    lastEnd = Date.now(); refreshVoices();
+  }
+  function stopAdhan() { audio.pause(); adhanEnded(); }
+  audio.addEventListener('ended', adhanEnded);
+  audio.addEventListener('error', function () { if (adhanState.active) adhanEnded(); });
+
+  /* ---------- short clips: chime, iqama takbir, thikr ---------- */
+  function minutesText(n) {
+    if (S.lang === 'ar') return n === 1 ? 'دقيقة' : n === 2 ? 'دقيقتين' : (n <= 10 ? n + ' دقائق' : n + ' دقيقة');
+    return n + (n === 1 ? ' minute' : ' minutes');
+  }
+  function minsLeft(target) { return Math.max(1, Math.round((target - Date.now()) / 60000)); }
+
+  // pick the next selected thikr, rotating through the list
+  function nextThikr() {
+    var idx = store.get('thikrIdx') || 0;
+    for (var i = 0; i < THIKR.length; i++) {
+      var th = THIKR[(idx + i) % THIKR.length];
+      if (S.thikrSel.indexOf(th.id) !== -1) { store.set('thikrIdx', (idx + i + 1) % THIKR.length); return th; }
+    }
+    return null;
+  }
+
+  // item: { kind: 'tone'|'iqama'|'thikr', key, target, th, preview, silent }
+  function playFx(item) {
+    var src;
+    if (fxState.active) interruptFx();   // a preview replacing a real clip re-queues it
+    if (item.kind === 'tone') {
+      src = TONE_FILE;
+      if (!item.silent) toast({ icon: '&#128276;', ms: 30000,
+        title: S.lang === 'ar' ? ('أذان ' + pname(item.key) + ' بعد ' + minutesText(minsLeft(item.target)))
+                               : (pname(item.key) + ' adhan in ' + minutesText(minsLeft(item.target))),
+        sub: t('prepare') });
+    } else if (item.kind === 'iqama') {
+      src = takbirFile(curVoice().id);
+      if (!item.silent) toast({ icon: '&#128332;', ms: 40000,
+        title: S.lang === 'ar' ? ('إقامة صلاة ' + pname(item.key) + ' بعد ' + minutesText(minsLeft(item.target)))
+                               : (pname(item.key) + ' iqama in ' + minutesText(minsLeft(item.target))),
+        sub: t('iqama') + ' ' + timeText(minOfDay(item.target)) });
+    } else {
+      item.th = item.th || nextThikr();
+      if (!item.th) return false;
+      src = 'audio/thikr/' + item.th.id + '.mp3';
+      if (!item.silent) toast({ icon: '&#128255;', ms: 20000, cls: 'thikr', label: t('thikrWord'),
+        title: item.th.ar, sub: S.lang === 'ar' ? '' : item.th.en });
+    }
+    claim(fx);
+    fxState.active = true; fxState.item = item;
+    fx.src = src;
+    var p = fx.play();
+    if (p && p.catch) p.catch(function (e) { if (fxState.item === item && !(e && e.name === 'AbortError')) fxDone(); });
+    clearTimeout(fxState.timer);
+    fxState.timer = setTimeout(function () { if (fxState.item === item) stopFx(); }, 90000); // watchdog
+    refreshThikrs();
+    return true;
+  }
+  function fxDone() {
+    fxState.active = false; fxState.item = null; clearTimeout(fxState.timer);
+    lastEnd = Date.now(); refreshThikrs();
+  }
+  function stopFx() { fx.pause(); fxDone(); }
+  // stop a clip because something more important starts; a real thikr gets re-queued
+  function interruptFx() {
+    if (!fxState.active) return;
+    var it = fxState.item; stopFx();
+    if (it && !it.preview) { it.silent = false; enqueue(it); }
+  }
+  fx.addEventListener('ended', fxDone);
+  fx.addEventListener('error', function () { if (fxState.active) fxDone(); });
+  function minOfDay(ms) { var p = nowParts(); return p.h * 60 + p.mi + Math.round((ms - Date.now()) / 60000); }
+
+  /* ---------- the queue ---------- */
+  // priority: adhan 0 > iqama reminder 1 > 20-min chime 2 > thikr 3
+  var Q = [];
+  function enqueue(item) {
+    if (item.kind === 'thikr' && Q.some(function (x) { return x.kind === 'thikr'; })) return;
+    item.at = item.at || Date.now();
+    Q.push(item);
+  }
+  function busy() { return adhanState.active || fxState.active || alarmRing.active; }
+  function pump() {
+    var now = Date.now();
+    // watchdog: never let a stuck adhan block the queue forever
+    if (adhanState.active && !previewing && now - adhanState.started > 8 * 60000) stopAdhan();
+    Q = Q.filter(function (x) { return x.exp > now; });
+    if (!Q.length) return;
+    Q.sort(function (a, b) { return a.prio - b.prio || a.at - b.at; });
+    var e = Q[0];
+    if (e.kind === 'adhan') {
+      if (adhanState.active && !previewing) return;   // another adhan still playing
+      Q.shift(); playAdhan(e.key, false);             // preempts preview, clips and alarm
+      return;
+    }
+    if (busy() || now - lastEnd < 1500) return;
+    Q.shift();
+    if (e.kind === 'iqama' && e.target - now < 45000) return; // too late to be useful
+    playFx(e);
+  }
+
+  // within the first 2 minutes of `m` (tolerates a skipped tick / reload)
+  function dueNow(nowMin, m) { var d = nowMin - m; return d >= 0 && d < 2; }
+  function schedulePrayers(n, today) {
+    var nowMin = n.h * 60 + n.mi, dk = dateKey(n);
+    var minuteStart = Date.now() - n.s * 1000;
+    function msAt(min) { return minuteStart + (min - nowMin) * 60000; }
+    PRAYERS.forEach(function (p) {
+      if (!p.adhan) return;
+      var m = adjMin(today, p.key);
+      if (m === null) return;
+      if (S.adhanEnabled && dueNow(nowMin, m) && fireOnce(dk, p.key))
+        enqueue({ kind: 'adhan', key: p.key, prio: 0, exp: msAt(m) + 10 * 60000 });
+      if (S.preRemind && dueNow(nowMin, m - PRE_ADHAN_MIN) && fireOnce(dk, 'tone:' + p.key))
+        enqueue({ kind: 'tone', key: p.key, prio: 2, target: msAt(m), exp: msAt(m) - 60000 });
+      var iq = S.iqama[p.key] || 0;
+      if (S.iqamaRemind && iq >= PRE_IQAMA_MIN && dueNow(nowMin, m + iq - PRE_IQAMA_MIN) && fireOnce(dk, 'iq:' + p.key))
+        enqueue({ kind: 'iqama', key: p.key, prio: 1, target: msAt(m + iq), exp: msAt(m + iq) });
+    });
+  }
+  function scheduleThikr(n) {
+    if (!S.thikrOn || !S.thikrSel.length || n.mi % 30 !== 0) return;
+    if (fireOnce(dateKey(n), 'thikr:' + n.h + ':' + n.mi))
+      enqueue({ kind: 'thikr', prio: 3, exp: Date.now() + 20 * 60000 });
+  }
+
+  /* ---------- toasts ---------- */
+  function toast(o) {
+    var host = $('toasts'), el = document.createElement('div');
+    el.className = 'toast' + (o.cls ? ' ' + o.cls : '');
+    var icon = document.createElement('div'); icon.className = 'ticon'; icon.innerHTML = o.icon || '';
+    var body = document.createElement('div');
+    if (o.label) { var lb = document.createElement('div'); lb.className = 'tlabel2'; lb.textContent = o.label; body.appendChild(lb); }
+    var ti = document.createElement('div'); ti.className = 'ttitle'; ti.textContent = o.title; body.appendChild(ti);
+    if (o.sub) { var sb = document.createElement('div'); sb.className = 'tsub'; sb.textContent = o.sub; body.appendChild(sb); }
+    el.appendChild(icon); el.appendChild(body); host.appendChild(el);
+    while (host.children.length > 3) host.removeChild(host.firstChild);
+    setTimeout(function () { el.classList.add('in'); }, 20);
+    setTimeout(function () {
+      el.classList.remove('in');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
+    }, o.ms || 15000);
+  }
+
+  /* ===================== alarms ===================== */
+  // each alarm: { id, min (minutes after midnight), rep: 'daily' | 'once', on, last }
+  var alarms = store.get('alarms') || [];
+  function saveAlarms() { store.set('alarms', alarms); }
+
+  function ringAlarm(a) {
+    stopPreview();
+    interruptFx();
+    alarmRing.active = true;
+    claim(alarmAudio);
+    alarmAudio.currentTime = 0;
+    showBanner('&#9200;', t('alarm') + ' — ' + timeText(a.min), t('anyKey'));
+    var p = alarmAudio.play(); if (p && p.catch) p.catch(function () {});
+    clearTimeout(alarmRing.timer);
+    alarmRing.timer = setTimeout(stopAlarm, 3 * 60 * 1000);
+  }
+  function stopAlarm() {
+    if (!alarmRing.active) return;
+    alarmRing.active = false; clearTimeout(alarmRing.timer);
+    alarmAudio.pause(); alarmAudio.currentTime = 0; lastEnd = Date.now();
+    if (!adhanState.active) $('banner').hidden = true;
+  }
+  function stopSounds() { stopAlarm(); if (adhanState.active) stopAdhan(); }
+
+  function checkAlarms(n) {
+    var nowMin = n.h * 60 + n.mi, stamp = dateKey(n) + ' ' + nowMin, due = null, changed = false;
+    alarms.forEach(function (a) {
+      if (!a.on || a.min !== nowMin || a.last === stamp) return;
+      a.last = stamp; changed = true;
+      if (a.rep === 'once') a.on = false;
+      if (!due) due = a;
+    });
+    if (!changed) return;
+    saveAlarms(); renderAlarms(); paintAlarmLine(nowMin);
+    // the adhan itself is already sounding, so don't ring over it
+    if (due && !alarmRing.active && !(adhanState.active && !previewing)) ringAlarm(due);
+  }
+
+  // "Alarm 6:30 AM" under the countdown: the soonest enabled alarm
+  function paintAlarmLine(nowMin) {
+    if (nowMin === undefined) { var n = nowParts(); nowMin = n.h * 60 + n.mi; }
+    var best = null, bestD = 9999;
+    alarms.forEach(function (a) {
+      if (!a.on) return;
+      var d = ((a.min - nowMin) + 1440) % 1440; if (d === 0) d = 1440;
+      if (d < bestD) { bestD = d; best = a; }
+    });
+    $('alarmLine').textContent = best ? (t('alarm') + ' ' + timeText(best.min)) : '';
+  }
+
+  // editor state: 12-hour fields
+  var ed = (function () {
+    var n = nowParts(), m = (n.h * 60 + Math.ceil((n.mi + 1) / 5) * 5) % 1440, h = Math.floor(m / 60);
+    return { h12: (h % 12) || 12, m: m % 60, pm: h >= 12, rep: 'daily' };
+  })();
+  function edMin() { return ((ed.h12 % 12) + (ed.pm ? 12 : 0)) * 60 + ed.m; }
+  function renderEditor() {
+    $('edTime').innerHTML = timeHTML(edMin());
+    $('edH').textContent = ed.h12;
+    $('edM').textContent = pad(ed.m);
+    $('edAp').textContent = ed.pm ? t('pm') : t('am');
+    $('edRep').textContent = t(ed.rep);
+  }
+  each(document.querySelectorAll('[data-ed]'), function (b) {
+    b.addEventListener('click', function () {
+      var d = +b.getAttribute('data-d');
+      if (b.getAttribute('data-ed') === 'h') ed.h12 = ((ed.h12 - 1 + d + 12) % 12) + 1;
+      else ed.m = (ed.m + d + 60) % 60;
+      renderEditor();
+    });
+  });
+  $('edAp').addEventListener('click', function () { ed.pm = !ed.pm; renderEditor(); });
+  $('edRep').addEventListener('click', function () { ed.rep = ed.rep === 'daily' ? 'once' : 'daily'; renderEditor(); });
+  $('edAdd').addEventListener('click', function () {
+    var min = edMin();
+    var same = alarms.filter(function (a) { return a.min === min; })[0];
+    if (same) { same.on = true; same.rep = ed.rep; same.last = null; }
+    else alarms.push({ id: Date.now().toString(36), min: min, rep: ed.rep, on: true, last: null });
+    alarms.sort(function (a, b) { return a.min - b.min; });
+    saveAlarms(); renderAlarms(); paintAlarmLine();
+  });
+
+  function renderAlarms(focusId, focusAct) {
+    var host = $('alist');
+    if (!alarms.length) { host.innerHTML = '<div class="empty">' + t('noAlarms') + '</div>'; return; }
+    host.innerHTML = alarms.map(function (a) {
+      return '<div class="aitem' + (a.on ? '' : ' off') + '" data-id="' + a.id + '">' +
+        '<div><div class="atime">' + timeHTML(a.min) + '</div><div class="arep">' + t(a.rep) + '</div></div>' +
+        '<button class="btn' + (a.on ? ' on' : ' ghost') + '" data-act="toggle">' + (a.on ? t('on') : t('off')) + '</button>' +
+        '<button class="btn del" data-act="del">' + t('del') + '</button></div>';
+    }).join('');
+    each(host.querySelectorAll('[data-act]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.parentNode.getAttribute('data-id'), act = b.getAttribute('data-act');
+        var a = alarms.filter(function (x) { return x.id === id; })[0];
+        if (!a) return;
+        if (act === 'toggle') { a.on = !a.on; a.last = null; }
+        else alarms.splice(alarms.indexOf(a), 1);
+        saveAlarms(); renderAlarms(id, act); paintAlarmLine();
+      });
+    });
+    if (focusId) {
+      var row = host.querySelector('[data-id="' + focusId + '"]');
+      var el = row ? row.querySelector('[data-act="' + focusAct + '"]') : (host.querySelector('[data-act]') || $('edAdd'));
+      if (el) el.focus();
+    }
+  }
+
+  /* ===================== stopwatch ===================== */
+  // elapsed = acc + (running ? now - startAt : 0); survives view switches and reloads
+  var sw = Object.assign({ running: false, startAt: 0, acc: 0, laps: [] }, store.get('stopwatch') || {});
+  var swTimer = null;
+  function saveSw() { store.set('stopwatch', sw); }
+  function swElapsed() { return sw.acc + (sw.running ? Date.now() - sw.startAt : 0); }
+  function swFmt(ms) {
+    var cs = Math.floor(ms / 10), s = Math.floor(cs / 100), m = Math.floor(s / 60), h = Math.floor(m / 60);
+    return (h ? h + ':' : '') + pad(m % 60) + ':' + pad(s % 60) + '.' + pad(cs % 100);
+  }
+  function swTick() { $('swTime').textContent = swFmt(swElapsed()); }
+  function swLoop() {
+    clearInterval(swTimer); swTimer = null;
+    if (sw.running && view === 'stopwatch') swTimer = setInterval(swTick, 50);
+    swTick();
+  }
+  function renderSw() {
+    $('swStart').textContent = sw.running ? t('stop') : t('start');
+    $('laps').innerHTML = sw.laps.map(function (total, i) {
+      var prev = i ? sw.laps[i - 1] : 0;
+      return '<div class="lap"><span>' + t('lap') + ' ' + (i + 1) + '</span>' +
+        '<span class="num">' + swFmt(total - prev) + '</span><span class="num">' + swFmt(total) + '</span></div>';
+    }).reverse().join('');
+    swLoop();
+  }
+  $('swStart').addEventListener('click', function () {
+    if (sw.running) { sw.acc = swElapsed(); sw.running = false; }
+    else { sw.startAt = Date.now(); sw.running = true; }
+    saveSw(); renderSw();
+  });
+  $('swLap').addEventListener('click', function () {
+    var e = swElapsed(); if (!e) return;
+    sw.laps.push(e); if (sw.laps.length > 99) sw.laps.shift();
+    saveSw(); renderSw();
+  });
+  $('swReset').addEventListener('click', function () {
+    sw = { running: false, startAt: 0, acc: 0, laps: [] };
+    saveSw(); renderSw(); $('swStart').focus();
+  });
+
+  /* ===================== views ===================== */
+  var view = 'clock';
+  function setView(v, keepFocus) {
+    view = v;
+    ['clock', 'alarm', 'stopwatch'].forEach(function (name) { $('view-' + name).hidden = (name !== v); });
+    each($('tabs').children, function (b) { b.setAttribute('aria-selected', b.getAttribute('data-view') === v ? 'true' : 'false'); });
+    swLoop();
+    if (!keepFocus) {
+      var f = v === 'alarm' ? $('edAdd') : v === 'stopwatch' ? $('swStart') : null;
+      if (f) f.focus();
+    }
+  }
+  each($('tabs').children, function (b) {
+    b.addEventListener('click', function () { setView(b.getAttribute('data-view'), true); });
+  });
+
+  /* ===================== settings UI ===================== */
+  var CHECK_SVG = '<span class="vcheck"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>';
+
+  /* adhan voices: tapping a card selects it AND plays it immediately;
+     tapping the card that is playing (or Stop) stops it */
+  function buildVoices() {
+    $('voices').innerHTML = VOICES.map(function (v) {
+      return '<button class="voice" data-v="' + v.id + '" aria-pressed="false">' + CHECK_SVG +
+        '<span><span class="vname">' + v[S.lang].name + '</span><div class="vsub">' + v[S.lang].sub + '</div></span>' +
+        '<span class="vplay">' + t('playing') + '</span></button>';
+    }).join('');
+    each($('voices').children, function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-v');
+        if (previewing && S.voice === id) { stopPreview(); return; }
+        S.voice = id; saveSettings();
+        playAdhan(null, true);   // inside the click itself, so the browser allows sound
+      });
+    });
+    refreshVoices();
+  }
+  function refreshVoices() {
+    each($('voices').children, function (b) {
+      var on = b.getAttribute('data-v') === S.voice;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.classList.toggle('playing', on && previewing && adhanState.active);
+    });
+  }
+
+  /* steppers with the resulting time shown right next to the buttons */
+  var stepperPainters = [];
+  function currentDay() { return state.days[dateKey(nowParts())] || latestDay(); }
+  function buildSteppers(hostId, obj, lo, hi, signed) {
+    var host = $(hostId);
+    host.innerHTML = PRAYERS.filter(function (p) { return signed || p.main; })
+      .map(function (p) {
+        return '<div class="trow t3" data-k="' + p.key + '">' +
+          '<div class="tlabel">' + p[S.lang] + '</div>' +
+          '<div class="stepper">' +
+            '<button class="step" data-d="-1" aria-label="minus">−</button>' +
+            '<div class="val"><span class="num" data-val>0</span><span class="unit">' + t('min') + '</span></div>' +
+            '<button class="step" data-d="1" aria-label="plus">+</button>' +
+          '</div>' +
+          '<div class="actual" data-actual></div></div>';
+      }).join('');
+    each(host.querySelectorAll('.trow'), function (row) {
+      var k = row.getAttribute('data-k');
+      var valEl = row.querySelector('[data-val]'), actEl = row.querySelector('[data-actual]');
+      function paint() {
+        valEl.textContent = (signed && obj[k] > 0 ? '+' : '') + obj[k];
+        var day = currentDay(), m = day ? adjMin(day, k) : null;
+        if (!signed) m = (m !== null && obj[k] > 0) ? m + obj[k] : null;   // iqama time
+        actEl.innerHTML = m === null ? (signed ? '--:--' : '—') : timeHTML(m);
+        actEl.classList.toggle('off', m === null);
+      }
+      stepperPainters.push(paint);
+      paint();
+      each(row.querySelectorAll('.step'), function (btn) {
+        btn.addEventListener('click', function () {
+          var d = +btn.getAttribute('data-d');
+          obj[k] = Math.max(lo, Math.min(hi, (obj[k] || 0) + d));
+          saveSettings(); paintSteppers(); render();
+          actEl.classList.remove('bump'); void actEl.offsetWidth; actEl.classList.add('bump');
+        });
+      });
+    });
+  }
+  // an adhan change also moves its iqama time, so repaint both lists together
+  function paintSteppers() { stepperPainters.forEach(function (f) { f(); }); }
+
+  /* thikr picker */
+  function buildThikrs() {
+    $('thikrs').innerHTML = THIKR.map(function (th) {
+      return '<button class="voice" data-th="' + th.id + '" aria-pressed="false">' + CHECK_SVG +
+        '<span><span class="vname" dir="rtl">' + th.ar + '</span>' +
+        (S.lang === 'ar' ? '' : '<div class="vsub">' + th.en + '</div>') + '</span>' +
+        '<span class="vplay">' + t('playing') + '</span></button>';
+    }).join('');
+    each($('thikrs').children, function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-th'), i = S.thikrSel.indexOf(id);
+        if (i === -1) {
+          S.thikrSel.push(id);
+          stopPreview();
+          playFx({ kind: 'thikr', th: thikrById(id), preview: true, silent: true });  // hear it
+        } else {
+          S.thikrSel.splice(i, 1);
+          if (fxState.item && fxState.item.preview) stopFx();
+        }
+        saveSettings(); refreshThikrs();
+      });
+    });
+    refreshThikrs();
+  }
+  function thikrById(id) { return THIKR.filter(function (x) { return x.id === id; })[0]; }
+  function refreshThikrs() {
+    var host = $('thikrs'); if (!host) return;
+    var it = fxState.active ? fxState.item : null;
+    var playingId = it && it.kind === 'thikr' && it.th ? it.th.id : null;
+    each(host.children, function (b) {
+      var id = b.getAttribute('data-th');
+      b.setAttribute('aria-pressed', S.thikrSel.indexOf(id) !== -1 ? 'true' : 'false');
+      b.classList.toggle('playing', id === playingId);
+      b.classList.toggle('dim', !S.thikrOn);
+    });
+  }
+
+  function paintToggle(id, on) {
+    var b = $(id); b.textContent = on ? t('on') : t('off');
+    b.classList.toggle('on', on); b.classList.toggle('ghost', !on);
+  }
+  function paintToggles() {
+    $('adhanToggle').textContent = S.adhanEnabled ? t('adhanOn') : t('adhanOff');
+    paintToggle('preToggle', S.preRemind);
+    paintToggle('iqToggle', S.iqamaRemind);
+    paintToggle('thikrToggle', S.thikrOn);
+  }
+
+  // apply the chosen language to every piece of text on the page
+  function applyLang() {
+    var root = document.documentElement;
+    root.lang = S.lang; root.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t('title');
+    each(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    each($('langs').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === S.lang ? 'true' : 'false'); });
+    buildList(); buildVoices(); buildThikrs();
+    stepperPainters = [];
+    buildSteppers('tune', S.adjust, -30, 30, true);
+    buildSteppers('iqama', S.iqama, 0, 90, false);
+    paintToggles(); paintWhere();
+    renderEditor(); renderAlarms(); renderSw();
+    lastMinute = -1; render();
+  }
+  each($('langs').children, function (b) {
+    b.addEventListener('click', function () {
+      S.lang = b.getAttribute('data-lang'); saveSettings(); stopPreview(); applyLang();
+    });
+  });
+
+  function openSettings() {
+    $('overlay').hidden = false;
+    paintSteppers();
+    $('overlay').querySelector('.sheet').scrollTop = 0;
+    setTimeout(function () { $('closeX').focus(); }, 30);
+  }
+  function closeSettings() { $('overlay').hidden = true; stopPreview(); $('gear').focus(); }
+
+  // stop anything started from the settings sheet (adhan preview, test clips, thikr preview)
+  function stopPreview() {
+    if (previewing) stopAdhan();
+    if (fxState.item && fxState.item.preview) stopFx();
+  }
+  $('previewStop').addEventListener('click', stopPreview);
+  $('adhanToggle').addEventListener('click', function () { S.adhanEnabled = !S.adhanEnabled; saveSettings(); paintToggles(); });
+  $('preToggle').addEventListener('click', function () { S.preRemind = !S.preRemind; saveSettings(); paintToggles(); });
+  $('iqToggle').addEventListener('click', function () { S.iqamaRemind = !S.iqamaRemind; saveSettings(); paintToggles(); });
+  $('thikrToggle').addEventListener('click', function () { S.thikrOn = !S.thikrOn; saveSettings(); paintToggles(); refreshThikrs(); });
+  $('thikrAll').addEventListener('click', function () { S.thikrSel = THIKR.map(function (x) { return x.id; }); saveSettings(); refreshThikrs(); });
+  $('thikrNone').addEventListener('click', function () { S.thikrSel = []; saveSettings(); stopPreview(); refreshThikrs(); });
+  // "Test" buttons: play the reminder now, with its toast, for the next prayer
+  each(document.querySelectorAll('[data-test]'), function (b) {
+    b.addEventListener('click', function () {
+      var kind = b.getAttribute('data-test'), key = state.next || 'Dhuhr';
+      stopPreview();
+      if (kind === 'thikr') {
+        playFx({ kind: 'thikr', th: nextThikr() || THIKR[0], preview: true });
+      } else {
+        playFx({ kind: kind, key: key, preview: true,
+          target: Date.now() + (kind === 'tone' ? PRE_ADHAN_MIN : PRE_IQAMA_MIN) * 60000 });
+      }
+    });
+  });
+  $('gear').addEventListener('click', openSettings);
+  $('doneBtn').addEventListener('click', closeSettings);
+  $('closeX').addEventListener('click', closeSettings);
+  // tap/click on the dimmed area outside the sheet closes it (only when the
+  // press also started outside, so a drag that ends outside doesn't close it)
+  var downOnBackdrop = false;
+  $('overlay').addEventListener('pointerdown', function (e) { downOnBackdrop = e.target === $('overlay'); });
+  $('overlay').addEventListener('click', function (e) {
+    if (e.target === $('overlay') && downOnBackdrop) closeSettings();
+    downOnBackdrop = false;
+  });
+  $('bStop').addEventListener('click', function () { stopSounds(); });
+
+  /* ===================== input / audio unlock ===================== */
+  // Plays each element muted once during the first key/tap so later automatic
+  // sounds are allowed. A real play() claims the element first, which makes the
+  // pending unlock leave it alone (this used to pause the very first preview).
+  function prime(el, src) {
+    if (!el.getAttribute('src') && src) el.src = src;
+    var tok = el._tok = (el._tok || 0) + 1;
+    el.muted = true;
+    var p = el.play();
+    if (p && p.then) {
+      p.then(function () {
+        if (el._tok === tok) { el.pause(); el.currentTime = 0; el.muted = false; }
+      }).catch(function () { if (el._tok === tok) el.muted = false; });
+    } else if (el._tok === tok) { el.pause(); el.muted = false; }
+  }
+  function primeAudio() {
+    if (adhanState.unlocked) return; adhanState.unlocked = true;
+    if (!adhanState.active) prime(audio, curVoice().file);
+    if (!fxState.active) prime(fx, TONE_FILE);
+    if (!alarmRing.active) prime(alarmAudio);
+  }
+  function quiet() {
+    if (alarmRing.active) stopAlarm();
+    if (adhanState.active && !previewing) stopAdhan();
+  }
+  document.addEventListener('keydown', function (e) {
+    primeAudio();
+    if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'XF86Back' || e.keyCode === 10009) {
+      if (!$('overlay').hidden) { e.preventDefault(); closeSettings(); return; }
+      if (view !== 'clock') { e.preventDefault(); setView('clock', true); $('tabs').children[0].focus(); return; }
+    }
+    quiet();
+  }, true);
+  document.addEventListener('pointerdown', function () { primeAudio(); quiet(); }, true);
+
+  /* ===================== boot ===================== */
+  applyLang();
+  setInterval(render, 1000);
+  getLocation().then(function (loc) {
+    state.loc = loc;
+    paintWhere();
+    var refresh = function () { loadDay(dateKey(nowParts())).then(render); };
+    refresh();
+    setInterval(refresh, 30 * 60 * 1000);
+  });
+})();
+</script>
+</body>
+</html>
