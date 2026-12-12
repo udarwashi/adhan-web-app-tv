@@ -7,7 +7,7 @@ A single web page (`index.html`) that shows a big clock and Oman prayer times, a
 | Path | What it is |
 | --- | --- |
 | `index.html` | The app: clock, prayer times, adhan, alarm, stopwatch, settings |
-| `audio/` | Adhan recordings (Oman, Makkah, Madina, Jordan), takbir clips, chimes, thikr |
+| `audio/` | Adhan recordings (Oman, Makkah, Madina, Syria), takbir clips, chimes, thikr |
 | `fonts/` | Arabic font files |
 | `Dockerfile`, `deploy/nginx.conf` | The image: nginx serving `index.html`, `audio/` and `fonts/` |
 | `docker-compose.yml` | Runs the image on the server's shared `web` network, behind Caddy |
@@ -69,9 +69,10 @@ Open the **Prayer Clock** tile on the TV.
 - **Tabs:** Clock / Alarm / Stopwatch along the top. Back on the remote returns to Clock.
 - **Settings:** press the gear (top-right). Close it with the X at the top, Done at the bottom, Back on the remote, or by tapping outside it.
   - **Language:** English or Arabic. All text switches; digits stay 0–9 in both.
-  - **Adhan voice:** Oman / Makkah / Madina / Jordan. Tap a voice and it starts playing straight away. Tap it again or press Stop to stop it.
+  - **Adhan voice:** Oman / Makkah / Madina / Syria. Tap a voice and it starts playing straight away. Tap it again or press Stop to stop it.
   - **Adjust prayer times:** add or subtract minutes from each prayer's fetched time. The resulting time appears next to the − / + buttons and updates as you press them.
   - **Iqama:** minutes after each adhan (0 hides it).
+  - **Ramadan:** turn the "Ramadan in N days" line under the prayer countdown on or off. During Ramadan it shows the day of Ramadan instead.
 - Press any remote key during the adhan to stop it.
 
 ### Alarm
@@ -88,8 +89,8 @@ Start/Stop, Lap, Reset. It keeps counting while you're on another tab.
 ### Reminders and thikr
 
 - **20 minutes before each adhan:** a short chime and a message at the bottom of the screen.
-- **5 minutes before each iqama:** the opening "Allahu akbar, Allahu akbar" of your chosen adhan voice, plus a message. This needs an iqama of 5 minutes or more.
-- **Thikr every 30 minutes** (at :00 and :30, day and night): a message at the bottom and a voice reciting it. Choose which thikr you want in Settings.
+- **10 minutes before each iqama:** the opening "Allahu akbar, Allahu akbar" of your chosen adhan voice, plus a message. Never for Maghrib, and only when the iqama is more than 10 minutes after the adhan, so it never lands on the adhan itself.
+- **Thikr every 30 minutes** (at :00 and :30, day and night): a small message at the bottom and a voice reciting it. Choose which thikr you want in Settings.
 - Sounds never overlap. When two are due at once, the order is: adhan, then iqama reminder, then 20-minute chime, then thikr.
 - Each of these has On/Off and a Test button in Settings.
 
@@ -106,7 +107,7 @@ Start/Stop, Lap, Reset. It keeps counting while you're on another tab.
 
 ### Replacing recordings
 
-- To swap an adhan, replace the matching file in `audio/` and keep the same name, e.g. drop your own file over `audio/adhan-jordan.mp3`.
+- To swap an adhan, replace the matching file in `audio/` and keep the same name, e.g. drop your own file over `audio/adhan-syria.mp3`.
 - To change the alarm sound, replace `audio/alarm.wav` with a file of the same name.
 - To rebuild all the processed audio (for example after replacing a file in `audio/originals/`):
 
