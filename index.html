@@ -50,6 +50,9 @@
     --clock-font: "TYOH", -apple-system, "SF Pro Display", BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
     --ui-font: "TYOH", -apple-system, "SF Pro Text", BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
   }
+  /* colour themes (Settings → Theme): green is the default above */
+  :root[data-theme="brown"] { --accent: #d4a373; --accent-soft: #33251a; }
+  :root[data-theme="blue"]  { --accent: #60a5fa; --accent-soft: #14243d; --focus: #f5f5f7; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
@@ -217,6 +220,8 @@
   .voice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .voice[aria-pressed="true"] .vcheck { border-color: var(--accent); background: var(--accent); }
   .voice[aria-pressed="true"] .vcheck svg { opacity: 1; }
+  .voices.themes { grid-template-columns: repeat(3, 1fr); }
+  .voice .swatch { width: 2.4vh; height: 2.4vh; border-radius: 50%; flex: none; }
 
   .preview-row { display: flex; gap: 1.4vh; margin-top: 2vh; }
   .btn {
@@ -459,6 +464,11 @@
     </div>
 
     <div class="sec">
+      <h3 data-i18n="theme">Theme</h3>
+      <div class="voices themes" id="themes"></div>
+    </div>
+
+    <div class="sec">
       <h3 data-i18n="adhanVoice">Adhan voice</h3>
       <p class="hint" data-i18n="voiceHint"></p>
       <div class="voices" id="voices"></div>
@@ -554,6 +564,12 @@
     { id: 'syria',   file: 'audio/adhan-syria.mp3',
       en: { name: 'Syria',  sub: 'Levant style' },            ar: { name: 'سوريا',   sub: 'أسلوب بلاد الشام' } }
   ];
+  // colour themes; `color` is only the swatch, the real colours are in the CSS
+  var THEMES = [
+    { id: 'green', color: '#2dd4bf', en: 'Green', ar: 'أخضر' },
+    { id: 'brown', color: '#d4a373', en: 'Brown', ar: 'بني' },
+    { id: 'blue',  color: '#60a5fa', en: 'Blue',  ar: 'أزرق' }
+  ];
   // the iqama reminder plays the opening "Allahu akbar, Allahu akbar" of the chosen voice
   function takbirFile(id) { return 'audio/takbir-' + id + '.mp3'; }
   var TONE_FILE = 'audio/tone-20.mp3';
@@ -591,10 +607,11 @@
   var DEFAULTS = {
     method: 1,
     lang: 'en',
+    theme: 'green',
     adhanEnabled: true,
     voice: 'qunoobi',
     adjust: { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 },
-    iqama:  { Fajr: 20, Sunrise: 0, Dhuhr: 15, Asr: 15, Maghrib: 7, Isha: 15 },
+    iqama:  { Fajr: 20, Sunrise: 0, Dhuhr: 20, Asr: 20, Maghrib: 7, Isha: 20 },
     preRemind: true,      // chime + toast 20 min before each adhan
     iqamaRemind: true,    // takbir + toast 10 min before each iqama (not Maghrib)
     thikrOn: true,        // thikr toast + voice at :00 and :30
@@ -609,7 +626,7 @@
       title: 'Prayer Clock', tabClock: 'Clock', tabAlarm: 'Alarm', tabStopwatch: 'Stopwatch',
       settings: 'Settings',
       lead: 'Prayer times are fetched daily for your location, then adjusted by your offsets below.',
-      language: 'Language', adhanVoice: 'Adhan voice', preview: '▶  Preview', stop: 'Stop',
+      language: 'Language', theme: 'Theme', adhanVoice: 'Adhan voice', preview: '▶  Preview', stop: 'Stop',
       adhanOn: 'Adhan: On', adhanOff: 'Adhan: Off',
       adjust: 'Adjust prayer times', adjustHint: 'Add or subtract minutes. The time next to the buttons is the adhan time you will get.',
       iqama: 'Iqama', iqamaHint: "Minutes after the adhan; the time next to the buttons is the iqama time. Set to 0 to hide a prayer's iqama.",
@@ -637,7 +654,7 @@
       title: 'ساعة الصلاة', tabClock: 'الساعة', tabAlarm: 'المنبّه', tabStopwatch: 'ساعة الإيقاف',
       settings: 'الإعدادات',
       lead: 'تُجلب أوقات الصلاة يوميًا حسب موقعك، ثم تُعدَّل وفق القيم أدناه.',
-      language: 'اللغة', adhanVoice: 'صوت الأذان', preview: '▶  استماع', stop: 'إيقاف',
+      language: 'اللغة', theme: 'المظهر', adhanVoice: 'صوت الأذان', preview: '▶  استماع', stop: 'إيقاف',
       adhanOn: 'الأذان: مفعّل', adhanOff: 'الأذان: متوقف',
       adjust: 'تعديل أوقات الصلاة', adjustHint: 'أضف أو اطرح دقائق. الوقت بجانب الأزرار هو وقت الأذان بعد التعديل.',
       iqama: 'الإقامة', iqamaHint: 'عدد الدقائق بعد الأذان، والوقت بجانب الأزرار هو وقت الإقامة. اجعلها 0 لإخفاء إقامة الصلاة.',
@@ -693,6 +710,13 @@
   })();
   if (S.lang !== 'ar') S.lang = 'en';
   if (S.voice === 'jordan') S.voice = 'syria';   // the Levant voice was renamed
+  if (!THEMES.some(function (x) { return x.id === S.theme; })) S.theme = 'green';
+  // Dhuhr, Asr and Isha iqama used to default to 15; move a saved 15 to the new 20 (once)
+  if (S.iqamaDefaults !== 2) {
+    ['Dhuhr', 'Asr', 'Isha'].forEach(function (k) { if (S.iqama[k] === 15) S.iqama[k] = 20; });
+    S.iqamaDefaults = 2;
+    store.set('settings', S);
+  }
   function saveSettings() { store.set('settings', S); }
   function t(k) { return I18N[S.lang][k]; }
   function pname(key) { var p = PRAYERS.filter(function (x) { return x.key === key; })[0]; return p ? p[S.lang] : key; }
@@ -1276,6 +1300,27 @@
     });
   }
 
+  /* colour theme: tapping a card switches the whole page right away */
+  function applyTheme() { document.documentElement.setAttribute('data-theme', S.theme); }
+  function buildThemes() {
+    $('themes').innerHTML = THEMES.map(function (th) {
+      return '<button class="voice" data-theme="' + th.id + '" aria-pressed="false">' + CHECK_SVG +
+        '<span class="swatch" style="background:' + th.color + '"></span>' +
+        '<span class="vname">' + th[S.lang] + '</span></button>';
+    }).join('');
+    each($('themes').children, function (b) {
+      b.addEventListener('click', function () {
+        S.theme = b.getAttribute('data-theme'); saveSettings(); applyTheme(); refreshThemes();
+      });
+    });
+    refreshThemes();
+  }
+  function refreshThemes() {
+    each($('themes').children, function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-theme') === S.theme ? 'true' : 'false');
+    });
+  }
+
   /* steppers with the resulting time shown right next to the buttons */
   var stepperPainters = [];
   function currentDay() { return state.days[dateKey(nowParts())] || latestDay(); }
@@ -1373,7 +1418,7 @@
     document.title = t('title');
     each(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     each($('langs').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === S.lang ? 'true' : 'false'); });
-    buildList(); buildVoices(); buildThikrs();
+    buildList(); buildVoices(); buildThemes(); buildThikrs();
     stepperPainters = [];
     buildSteppers('tune', S.adjust, -30, 30, true);
     buildSteppers('iqama', S.iqama, 0, 90, false);
@@ -1470,6 +1515,7 @@
   document.addEventListener('pointerdown', function () { primeAudio(); quiet(); }, true);
 
   /* ===================== boot ===================== */
+  applyTheme();
   applyLang();
   setInterval(render, 1000);
   getLocation().then(function (loc) {

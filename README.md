@@ -69,9 +69,10 @@ Open the **Prayer Clock** tile on the TV.
 - **Tabs:** Clock / Alarm / Stopwatch along the top. Back on the remote returns to Clock.
 - **Settings:** press the gear (top-right). Close it with the X at the top, Done at the bottom, Back on the remote, or by tapping outside it.
   - **Language:** English or Arabic. All text switches; digits stay 0–9 in both.
+  - **Theme:** Green (default), Brown or Blue. Changes the highlight colour across the page.
   - **Adhan voice:** Oman / Makkah / Madina / Syria. Tap a voice and it starts playing straight away. Tap it again or press Stop to stop it.
   - **Adjust prayer times:** add or subtract minutes from each prayer's fetched time. The resulting time appears next to the − / + buttons and updates as you press them.
-  - **Iqama:** minutes after each adhan (0 hides it).
+  - **Iqama:** minutes after each adhan (0 hides it). Defaults: 20 minutes, Maghrib 7.
   - **Ramadan:** turn the "Ramadan in N days" line under the prayer countdown on or off. During Ramadan it shows the day of Ramadan instead.
 - Press any remote key during the adhan to stop it.
 
