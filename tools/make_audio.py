@@ -38,7 +38,7 @@ TAKBIR_CUTS = {
     "qunoobi": (4.0, 23.4),
     "makkah": (0.1, 29.8),
     "madina": (5.4, 36.9),
-    "jordan": (2.0, 29.8),
+    "syria": (2.0, 29.8),
 }
 
 # Real recorded thikr (human reciters), downloaded from open-source apps:

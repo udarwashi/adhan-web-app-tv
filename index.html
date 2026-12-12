@@ -50,6 +50,9 @@
     --clock-font: "TYOH", -apple-system, "SF Pro Display", BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
     --ui-font: "TYOH", -apple-system, "SF Pro Text", BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
   }
+  /* colour themes (Settings → Theme): green is the default above */
+  :root[data-theme="brown"] { --accent: #d4a373; --accent-soft: #33251a; }
+  :root[data-theme="blue"]  { --accent: #60a5fa; --accent-soft: #14243d; --focus: #f5f5f7; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
@@ -123,6 +126,8 @@
   .hijri { font-size: 2.8vh; color: var(--ink-2); margin: .8vh .3vw 0; }
   .countdown { font-size: 2.9vh; color: var(--ink-2); font-weight: 500; margin: 3.4vh .3vw 0; min-height: 3.6vh; }
   .countdown b { color: var(--accent); font-weight: 700; }
+  .ramadan { font-size: 2.5vh; color: var(--ink-2); font-weight: 500; margin: 1.2vh .3vw 0; }
+  .ramadan b { color: var(--accent); font-weight: 700; }
   .alarmline { font-size: 2.3vh; color: var(--ink-3); font-weight: 500; margin: 1vh .3vw 0; min-height: 2.8vh; }
 
   /* ---------------- alarm + stopwatch pages ---------------- */
@@ -215,6 +220,8 @@
   .voice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .voice[aria-pressed="true"] .vcheck { border-color: var(--accent); background: var(--accent); }
   .voice[aria-pressed="true"] .vcheck svg { opacity: 1; }
+  .voices.themes { grid-template-columns: repeat(3, 1fr); }
+  .voice .swatch { width: 2.4vh; height: 2.4vh; border-radius: 50%; flex: none; }
 
   .preview-row { display: flex; gap: 1.4vh; margin-top: 2vh; }
   .btn {
@@ -308,8 +315,12 @@
   .toast .ticon { font-size: 4.2vh; flex: none; }
   .toast .ttitle { font-size: 3vh; font-weight: 700; color: var(--accent); }
   .toast .tsub { font-size: 2vh; color: var(--ink-2); margin-top: .4vh; }
-  .toast.thikr .ttitle { font-size: 4.4vh; line-height: 1.5; color: var(--ink); direction: rtl; }
-  .toast.thikr .tlabel2 { font-size: 1.8vh; color: var(--accent); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  /* thikr every 30 minutes: a compact toast that doesn't cover the screen */
+  .toast.thikr { gap: 1.2vw; padding: 1.3vh 1.8vw; border-radius: 1.8vh; max-width: min(52vw, 820px); }
+  .toast.thikr .ticon { font-size: 3vh; }
+  .toast.thikr .ttitle { font-size: 2.8vh; line-height: 1.45; color: var(--ink); direction: rtl; }
+  .toast.thikr .tsub { font-size: 1.7vh; margin-top: .2vh; }
+  .toast.thikr .tlabel2 { font-size: 1.4vh; color: var(--accent); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); padding: 1.5vh 3.2vw; font-size: 2.4vh; }
 
   /* focus states for TV remote navigation */
@@ -348,6 +359,7 @@
     <div class="date" id="date"></div>
     <div class="hijri" id="hijri"></div>
     <div class="countdown" id="countdown"></div>
+    <div class="ramadan" id="ramadan" hidden></div>
     <div class="alarmline" id="alarmLine"></div>
   </section>
 </main>
@@ -452,6 +464,11 @@
     </div>
 
     <div class="sec">
+      <h3 data-i18n="theme">Theme</h3>
+      <div class="voices themes" id="themes"></div>
+    </div>
+
+    <div class="sec">
       <h3 data-i18n="adhanVoice">Adhan voice</h3>
       <p class="hint" data-i18n="voiceHint"></p>
       <div class="voices" id="voices"></div>
@@ -506,6 +523,18 @@
       <div class="voices thikrs" id="thikrs"></div>
     </div>
 
+    <div class="sec">
+      <h3 data-i18n="ramadan">Ramadan</h3>
+      <div class="tune">
+        <div class="trow">
+          <div class="tlabel" data-i18n="ramadanShow"></div>
+          <div class="rbtns">
+            <button class="btn" id="ramadanToggle"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="sheet-foot">
       <button class="btn primary" id="doneBtn" data-i18n="done">Done</button>
     </div>
@@ -532,13 +561,21 @@
       en: { name: 'Makkah', sub: 'Masjid al-Haram' },         ar: { name: 'مكة',     sub: 'المسجد الحرام' } },
     { id: 'madina',  file: 'audio/adhan-madina.mp3',
       en: { name: 'Madina', sub: 'Masjid an-Nabawi' },        ar: { name: 'المدينة', sub: 'المسجد النبوي' } },
-    { id: 'jordan',  file: 'audio/adhan-jordan.mp3',
-      en: { name: 'Jordan', sub: 'Levant style' },            ar: { name: 'الأردن',  sub: 'أسلوب بلاد الشام' } }
+    { id: 'syria',   file: 'audio/adhan-syria.mp3',
+      en: { name: 'Syria',  sub: 'Levant style' },            ar: { name: 'سوريا',   sub: 'أسلوب بلاد الشام' } }
+  ];
+  // colour themes; `color` is only the swatch, the real colours are in the CSS
+  var THEMES = [
+    { id: 'green', color: '#2dd4bf', en: 'Green', ar: 'أخضر' },
+    { id: 'brown', color: '#d4a373', en: 'Brown', ar: 'بني' },
+    { id: 'blue',  color: '#60a5fa', en: 'Blue',  ar: 'أزرق' }
   ];
   // the iqama reminder plays the opening "Allahu akbar, Allahu akbar" of the chosen voice
   function takbirFile(id) { return 'audio/takbir-' + id + '.mp3'; }
   var TONE_FILE = 'audio/tone-20.mp3';
-  var PRE_ADHAN_MIN = 20, PRE_IQAMA_MIN = 5;
+  var PRE_ADHAN_MIN = 20, PRE_IQAMA_MIN = 10;
+  // Maghrib's iqama is too close to its adhan for a reminder
+  var NO_IQAMA_REMIND = ['Maghrib'];
 
   // thikr shown every 30 minutes; real recordings in audio/thikr/<id>.mp3
   // (downloaded and levelled by tools/make_audio.py; sources listed there)
@@ -570,14 +607,16 @@
   var DEFAULTS = {
     method: 1,
     lang: 'en',
+    theme: 'green',
     adhanEnabled: true,
     voice: 'qunoobi',
     adjust: { Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 },
-    iqama:  { Fajr: 20, Sunrise: 0, Dhuhr: 15, Asr: 15, Maghrib: 7, Isha: 15 },
+    iqama:  { Fajr: 20, Sunrise: 0, Dhuhr: 20, Asr: 20, Maghrib: 7, Isha: 20 },
     preRemind: true,      // chime + toast 20 min before each adhan
-    iqamaRemind: true,    // takbir + toast 5 min before each iqama
+    iqamaRemind: true,    // takbir + toast 10 min before each iqama (not Maghrib)
     thikrOn: true,        // thikr toast + voice at :00 and :30
-    thikrSel: THIKR.map(function (x) { return x.id; })
+    thikrSel: THIKR.map(function (x) { return x.id; }),
+    ramadanOn: true       // "Ramadan in N days" under the prayer countdown
   };
   var FALLBACK = { lat: 23.5880, lon: 58.3829, city: 'Muscat' };
 
@@ -587,7 +626,7 @@
       title: 'Prayer Clock', tabClock: 'Clock', tabAlarm: 'Alarm', tabStopwatch: 'Stopwatch',
       settings: 'Settings',
       lead: 'Prayer times are fetched daily for your location, then adjusted by your offsets below.',
-      language: 'Language', adhanVoice: 'Adhan voice', preview: '▶  Preview', stop: 'Stop',
+      language: 'Language', theme: 'Theme', adhanVoice: 'Adhan voice', preview: '▶  Preview', stop: 'Stop',
       adhanOn: 'Adhan: On', adhanOff: 'Adhan: Off',
       adjust: 'Adjust prayer times', adjustHint: 'Add or subtract minutes. The time next to the buttons is the adhan time you will get.',
       iqama: 'Iqama', iqamaHint: "Minutes after the adhan; the time next to the buttons is the iqama time. Set to 0 to hide a prayer's iqama.",
@@ -601,7 +640,8 @@
       stopPlay: '■  Stop', playing: '♪ Playing',
       reminders: 'Reminders',
       remindHint: 'The iqama reminder plays the opening “Allahu akbar, Allahu akbar” of the chosen adhan voice.',
-      preRemind: 'Chime 20 minutes before each adhan', iqamaRemind: 'Takbir 5 minutes before each iqama',
+      preRemind: 'Chime 20 minutes before each adhan', iqamaRemind: 'Takbir 10 minutes before each iqama (not Maghrib)',
+      ramadan: 'Ramadan', ramadanShow: 'Show the days until Ramadan under the prayer countdown',
       test: '▶  Test',
       thikr: 'Thikr every 30 minutes',
       thikrHint: 'A reminder on screen with voice at :00 and :30, day and night. If an adhan or reminder is due at the same time, it plays first and the thikr follows. Tap a thikr to include or remove it.',
@@ -614,7 +654,7 @@
       title: 'ساعة الصلاة', tabClock: 'الساعة', tabAlarm: 'المنبّه', tabStopwatch: 'ساعة الإيقاف',
       settings: 'الإعدادات',
       lead: 'تُجلب أوقات الصلاة يوميًا حسب موقعك، ثم تُعدَّل وفق القيم أدناه.',
-      language: 'اللغة', adhanVoice: 'صوت الأذان', preview: '▶  استماع', stop: 'إيقاف',
+      language: 'اللغة', theme: 'المظهر', adhanVoice: 'صوت الأذان', preview: '▶  استماع', stop: 'إيقاف',
       adhanOn: 'الأذان: مفعّل', adhanOff: 'الأذان: متوقف',
       adjust: 'تعديل أوقات الصلاة', adjustHint: 'أضف أو اطرح دقائق. الوقت بجانب الأزرار هو وقت الأذان بعد التعديل.',
       iqama: 'الإقامة', iqamaHint: 'عدد الدقائق بعد الأذان، والوقت بجانب الأزرار هو وقت الإقامة. اجعلها 0 لإخفاء إقامة الصلاة.',
@@ -628,7 +668,8 @@
       stopPlay: '■  إيقاف', playing: '♪ يعمل',
       reminders: 'التذكيرات',
       remindHint: 'تذكير الإقامة يشغّل «الله أكبر، الله أكبر» من بداية صوت الأذان المختار.',
-      preRemind: 'تنبيه قبل كل أذان بـ 20 دقيقة', iqamaRemind: 'تكبير قبل كل إقامة بـ 5 دقائق',
+      preRemind: 'تنبيه قبل كل أذان بـ 20 دقيقة', iqamaRemind: 'تكبير قبل كل إقامة بـ 10 دقائق (عدا المغرب)',
+      ramadan: 'رمضان', ramadanShow: 'عرض الأيام المتبقية على رمضان أسفل العد التنازلي للصلاة',
       test: '▶  تجربة',
       thikr: 'ذكر كل 30 دقيقة',
       thikrHint: 'تذكير على الشاشة مع صوت عند كل نصف ساعة ليلًا ونهارًا. إذا تزامن مع أذان أو تذكير، يُشغَّل الأذان أو التذكير أولًا ثم الذكر. اضغط على الذكر لإضافته أو إزالته.',
@@ -668,6 +709,14 @@
     S.thikrSeen = all.slice();
   })();
   if (S.lang !== 'ar') S.lang = 'en';
+  if (S.voice === 'jordan') S.voice = 'syria';   // the Levant voice was renamed
+  if (!THEMES.some(function (x) { return x.id === S.theme; })) S.theme = 'green';
+  // Dhuhr, Asr and Isha iqama used to default to 15; move a saved 15 to the new 20 (once)
+  if (S.iqamaDefaults !== 2) {
+    ['Dhuhr', 'Asr', 'Isha'].forEach(function (k) { if (S.iqama[k] === 15) S.iqama[k] = 20; });
+    S.iqamaDefaults = 2;
+    store.set('settings', S);
+  }
   function saveSettings() { store.set('settings', S); }
   function t(k) { return I18N[S.lang][k]; }
   function pname(key) { var p = PRAYERS.filter(function (x) { return x.key === key; })[0]; return p ? p[S.lang] : key; }
@@ -782,6 +831,7 @@
     if (!today) { pump(); return; }
     var h = today.hijri;
     $('hijri').textContent = h ? ((+h.day) + ' ' + ((h.month && h.month[S.lang]) || (h.month && h.month.en) || '') + ' ' + h.year + ' ' + t('ah')) : '';
+    paintRamadan(n, h);
 
     schedulePrayers(n, today);
     pump();
@@ -816,6 +866,51 @@
       $('countdown').innerHTML = pname(next) + ' ' + t('inWord') + ' <b>' +
         (hh ? hh + ' ' + t('hU') + ' ' : '') + mm + ' ' + t('mU') + '</b>';
     } else { $('countdown').textContent = ''; }
+  }
+
+  /* ===================== Ramadan countdown ===================== */
+  // 1 Ramadan of a Hijri year as a Gregorian 'DD-MM-YYYY', fetched once per year
+  var ramadan = { start: store.get('ramadanStart') || {}, fetching: {}, failedAt: {}, html: null };
+  function ramadanStart(hy) {
+    if (ramadan.start[hy]) return ramadan.start[hy];
+    if (ramadan.fetching[hy] || (ramadan.failedAt[hy] && Date.now() - ramadan.failedAt[hy] < 10 * 60000)) return null;
+    ramadan.fetching[hy] = true;
+    fetch('https://api.aladhan.com/v1/hToG/01-09-' + hy)
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var g = j && j.data && j.data.gregorian && j.data.gregorian.date;
+        if (!/^\d{2}-\d{2}-\d{4}$/.test(g || '')) throw new Error('bad date');
+        ramadan.start[hy] = g; store.set('ramadanStart', ramadan.start);
+      })
+      .catch(function () { ramadan.failedAt[hy] = Date.now(); })
+      .then(function () { delete ramadan.fetching[hy]; });
+    return null;
+  }
+  function ramadanText(days) {
+    if (S.lang === 'ar') {
+      if (days === 1) return 'رمضان <b>غدًا</b>';
+      if (days === 2) return 'رمضان بعد <b>يومين</b>';
+      return 'رمضان بعد <b>' + days + ' ' + (days <= 10 ? 'أيام' : 'يومًا') + '</b>';
+    }
+    return days === 1 ? 'Ramadan starts <b>tomorrow</b>' : 'Ramadan in <b>' + days + ' days</b>';
+  }
+  // under the prayer countdown: "Ramadan in 57 days", or "Ramadan · day 12" during it
+  function paintRamadan(n, h) {
+    var html = '', mo = h && h.month ? +h.month.number : 0;
+    if (S.ramadanOn && mo === 9) {
+      html = S.lang === 'ar' ? 'اليوم <b>' + (+h.day) + '</b> من رمضان' : 'Ramadan · day <b>' + (+h.day) + '</b>';
+    } else if (S.ramadanOn && mo) {
+      var g = ramadanStart(mo < 9 ? +h.year : +h.year + 1);
+      if (g) {
+        var p = g.split('-');
+        var days = Math.round((Date.UTC(+p[2], +p[1] - 1, +p[0]) - Date.UTC(n.y, n.mo - 1, n.d)) / 864e5);
+        if (days > 0) html = ramadanText(days);
+      }
+    }
+    if (html === ramadan.html) return;
+    ramadan.html = html;
+    $('ramadan').innerHTML = html;
+    $('ramadan').hidden = !html;
   }
 
   /* ===================== sounds: adhan + alarm ===================== */
@@ -981,8 +1076,10 @@
         enqueue({ kind: 'adhan', key: p.key, prio: 0, exp: msAt(m) + 10 * 60000 });
       if (S.preRemind && dueNow(nowMin, m - PRE_ADHAN_MIN) && fireOnce(dk, 'tone:' + p.key))
         enqueue({ kind: 'tone', key: p.key, prio: 2, target: msAt(m), exp: msAt(m) - 60000 });
+      // only when the reminder lands after the adhan, never on top of it
       var iq = S.iqama[p.key] || 0;
-      if (S.iqamaRemind && iq >= PRE_IQAMA_MIN && dueNow(nowMin, m + iq - PRE_IQAMA_MIN) && fireOnce(dk, 'iq:' + p.key))
+      if (S.iqamaRemind && iq > PRE_IQAMA_MIN && NO_IQAMA_REMIND.indexOf(p.key) === -1 &&
+          dueNow(nowMin, m + iq - PRE_IQAMA_MIN) && fireOnce(dk, 'iq:' + p.key))
         enqueue({ kind: 'iqama', key: p.key, prio: 1, target: msAt(m + iq), exp: msAt(m + iq) });
     });
   }
@@ -1203,6 +1300,27 @@
     });
   }
 
+  /* colour theme: tapping a card switches the whole page right away */
+  function applyTheme() { document.documentElement.setAttribute('data-theme', S.theme); }
+  function buildThemes() {
+    $('themes').innerHTML = THEMES.map(function (th) {
+      return '<button class="voice" data-theme="' + th.id + '" aria-pressed="false">' + CHECK_SVG +
+        '<span class="swatch" style="background:' + th.color + '"></span>' +
+        '<span class="vname">' + th[S.lang] + '</span></button>';
+    }).join('');
+    each($('themes').children, function (b) {
+      b.addEventListener('click', function () {
+        S.theme = b.getAttribute('data-theme'); saveSettings(); applyTheme(); refreshThemes();
+      });
+    });
+    refreshThemes();
+  }
+  function refreshThemes() {
+    each($('themes').children, function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-theme') === S.theme ? 'true' : 'false');
+    });
+  }
+
   /* steppers with the resulting time shown right next to the buttons */
   var stepperPainters = [];
   function currentDay() { return state.days[dateKey(nowParts())] || latestDay(); }
@@ -1290,6 +1408,7 @@
     paintToggle('preToggle', S.preRemind);
     paintToggle('iqToggle', S.iqamaRemind);
     paintToggle('thikrToggle', S.thikrOn);
+    paintToggle('ramadanToggle', S.ramadanOn);
   }
 
   // apply the chosen language to every piece of text on the page
@@ -1299,7 +1418,7 @@
     document.title = t('title');
     each(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     each($('langs').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === S.lang ? 'true' : 'false'); });
-    buildList(); buildVoices(); buildThikrs();
+    buildList(); buildVoices(); buildThemes(); buildThikrs();
     stepperPainters = [];
     buildSteppers('tune', S.adjust, -30, 30, true);
     buildSteppers('iqama', S.iqama, 0, 90, false);
@@ -1333,6 +1452,7 @@
   $('thikrToggle').addEventListener('click', function () { S.thikrOn = !S.thikrOn; saveSettings(); paintToggles(); refreshThikrs(); });
   $('thikrAll').addEventListener('click', function () { S.thikrSel = THIKR.map(function (x) { return x.id; }); saveSettings(); refreshThikrs(); });
   $('thikrNone').addEventListener('click', function () { S.thikrSel = []; saveSettings(); stopPreview(); refreshThikrs(); });
+  $('ramadanToggle').addEventListener('click', function () { S.ramadanOn = !S.ramadanOn; saveSettings(); paintToggles(); render(); });
   // "Test" buttons: play the reminder now, with its toast, for the next prayer
   each(document.querySelectorAll('[data-test]'), function (b) {
     b.addEventListener('click', function () {
@@ -1395,6 +1515,7 @@
   document.addEventListener('pointerdown', function () { primeAudio(); quiet(); }, true);
 
   /* ===================== boot ===================== */
+  applyTheme();
   applyLang();
   setInterval(render, 1000);
   getLocation().then(function (loc) {
