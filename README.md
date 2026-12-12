@@ -26,24 +26,13 @@ Then open http://localhost:8099/.
 
 The server setup (Caddy, the `web` network, how images are shipped) is described in the portfolio repo's `DEPLOYMENT.md`. This app follows the same pattern: build the image locally, copy it to the VPS, load it there. The VPS never builds.
 
-### First time only
+### Server setup (done 2026-12-13)
 
-1. **DNS:** at Hostinger, add an A record `clock` → `212.24.110.19`.
-2. **Proxy:** the `clock.darwashi.com` block is already in `~/projects/infra/Caddyfile`. Ship it and restart Caddy:
+- DNS: `clock.darwashi.com` → `212.24.110.19`.
+- `~/infra/Caddyfile` on the VPS has a `clock.darwashi.com` block proxying to `clock:80`. Caddy fetched the certificate itself.
+- `~/hisense-clock/docker-compose.yml` on the VPS is a copy of this repo's. If you change it here, copy it there again with `scp`.
 
-   ```bash
-   scp ~/projects/infra/Caddyfile root@212.24.110.19:~/infra/Caddyfile
-   ssh root@212.24.110.19 'cd ~/infra && docker compose restart caddy'
-   ```
-
-3. **Compose file on the server:**
-
-   ```bash
-   ssh root@212.24.110.19 'mkdir -p ~/hisense-clock'
-   scp docker-compose.yml root@212.24.110.19:~/hisense-clock/
-   ```
-
-Then do a release (below).
+Before copying a Caddyfile to the server, diff it against the server's copy: the server's file is the one in use, and it has had blocks the local mirror didn't.
 
 ### Each release
 
