@@ -1,6 +1,6 @@
 # Prayer Clock
 
-A single web page (`index.html`) that shows a big clock and Oman prayer times, and plays the adhan at each prayer time. Nothing is installed on the TV: the TV opens this page in its browser.
+A single web page (`index.html`) that shows a big clock and Oman prayer times, and plays the adhan at each prayer time. It runs as a small Docker image (nginx serving the page, audio and fonts) at **https://clock.darwashi.com**. Nothing is installed on the TV: the TV opens that address in its browser.
 
 ## What's in the repo
 
@@ -9,35 +9,69 @@ A single web page (`index.html`) that shows a big clock and Oman prayer times, a
 | `index.html` | The app: clock, prayer times, adhan, alarm, stopwatch, settings |
 | `audio/` | Adhan recordings (Oman, Makkah, Madina, Jordan), takbir clips, chimes, thikr |
 | `fonts/` | Arabic font files |
-| `server/app_server.py` | Small web server that serves `index.html` on your LAN |
-| `setup_autostart.ps1` | Makes the server start automatically at login |
-| `remove_autostart.ps1` | Turns the auto-start off again |
-| `tools/make_audio.py` | Rebuilds the processed audio files |
+| `Dockerfile`, `deploy/nginx.conf` | The image: nginx serving `index.html`, `audio/` and `fonts/` |
+| `docker-compose.yml` | Runs the image on the server's shared `web` network, behind Caddy |
+| `tools/make_audio.py` | Rebuilds the processed audio files (not part of the image) |
 
-## How it's exposed to the TV
+## Running it locally
 
-1. `server/app_server.py` serves this folder on the laptop on port **8099**, for example `http://192.168.100.4:8099/`.
-2. In the TV's Browser app, open that address and add it to Favorites. It then shows up as a "Cloud Link" tile on the TV home screen.
-
-The laptop serves the page and the TV opens it. That's the whole setup.
-
-To test the server once without auto-start:
-
-```powershell
-python server\app_server.py
+```bash
+docker compose build
+docker run --rm -p 8099:80 hisense-clock:latest
 ```
 
-## Starting automatically at login
+Then open http://localhost:8099/.
 
-Run this once from an Administrator PowerShell window (Start → type PowerShell → right-click → **Run as administrator**):
+## Deploying to clock.darwashi.com
 
-```powershell
-powershell -ExecutionPolicy Bypass -File "<path-to-repo>\setup_autostart.ps1"
+The server setup (Caddy, the `web` network, how images are shipped) is described in the portfolio repo's `DEPLOYMENT.md`. This app follows the same pattern: build the image locally, copy it to the VPS, load it there. The VPS never builds.
+
+### First time only
+
+1. **DNS:** at Hostinger, add an A record `clock` → `212.24.110.19`.
+2. **Proxy:** the `clock.darwashi.com` block is already in `~/projects/infra/Caddyfile`. Ship it and restart Caddy:
+
+   ```bash
+   scp ~/projects/infra/Caddyfile root@212.24.110.19:~/infra/Caddyfile
+   ssh root@212.24.110.19 'cd ~/infra && docker compose restart caddy'
+   ```
+
+3. **Compose file on the server:**
+
+   ```bash
+   ssh root@212.24.110.19 'mkdir -p ~/hisense-clock'
+   scp docker-compose.yml root@212.24.110.19:~/hisense-clock/
+   ```
+
+Then do a release (below).
+
+### Each release
+
+From the repo root, locally:
+
+```bash
+docker compose build
+docker save hisense-clock:latest | gzip > ~/hisense-clock.tar.gz
+scp ~/hisense-clock.tar.gz root@212.24.110.19:~/
 ```
 
-After that the server starts by itself every time you log in, so the TV tile always has something to load.
+On the VPS:
 
-> The TV tile only works while the laptop is on and logged in. If the laptop is off or asleep, the tile won't load until it's back.
+```bash
+docker load -i ~/hisense-clock.tar.gz && rm -f ~/hisense-clock.tar.gz
+cd ~/hisense-clock && docker compose up -d
+docker image prune -f
+```
+
+Check https://clock.darwashi.com, then reload the page on the TV.
+
+Caching: `index.html` is revalidated on every load, so a new release shows up on the next reload. Audio and fonts are cached for a day, so a replaced recording can take up to 24 hours to reach the TV unless its cache is cleared.
+
+## On the TV
+
+In the TV's Browser app, open https://clock.darwashi.com and add it to Favorites. It then shows up as a "Cloud Link" tile on the TV home screen.
+
+Settings, alarms and adjustments are saved in the browser for this address. A tile that pointed at the old laptop address keeps its own settings, so set them again once on the new address.
 
 ## Using it
 
@@ -87,13 +121,15 @@ Start/Stop, Lap, Reset. It keeps counting while you're on another tab.
 - To change the alarm sound, replace `audio/alarm.wav` with a file of the same name.
 - To rebuild all the processed audio (for example after replacing a file in `audio/originals/`):
 
-  ```powershell
-  python tools\make_audio.py
+  ```bash
+  python tools/make_audio.py
   ```
+
+  Then rebuild and deploy the image.
 
   If a takbir clip cuts too early or too late, edit `TAKBIR_CUTS` in that script.
 
 ## Turning it off
 
-- Run `remove_autostart.ps1` as administrator to stop the auto-start.
+- On the VPS: `cd ~/hisense-clock && docker compose down`, and remove the `clock.darwashi.com` block from the Caddyfile.
 - Remove the Favorite / Cloud Link on the TV to remove the tile.
